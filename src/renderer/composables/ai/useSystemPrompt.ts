@@ -8,6 +8,9 @@
 
 import { ref, type Ref } from 'vue';
 
+import { notify } from '@/renderer/composables/ui/useNotifications';
+import { i18n } from '@/renderer/i18n';
+import { formatIpcError } from '@/renderer/utils/ipcError';
 import type { PromptInfo } from '@/schemas/ai';
 
 type UseSystemPromptReturn = {
@@ -17,6 +20,8 @@ type UseSystemPromptReturn = {
     refresh: () => Promise<void>;
     setActive: (id: string) => Promise<boolean>;
 };
+
+const { t } = i18n.global;
 
 export function useSystemPrompt(): UseSystemPromptReturn {
     const prompts = ref<PromptInfo[]>([]);
@@ -30,9 +35,12 @@ export function useSystemPrompt(): UseSystemPromptReturn {
             if (result.success) {
                 prompts.value = result.prompts;
                 activeId.value = result.activeId;
+            } else {
+                notify.error(t('errors.list_prompts_failed', { reason: formatIpcError(t, result.error) }));
             }
         } catch (err) {
             window.electronAPI.log.error('Failed to list system prompts:', err);
+            notify.error(t('errors.list_prompts_failed', { reason: formatIpcError(t, 'UNKNOWN') }));
         } finally {
             isLoading.value = false;
         }
@@ -46,8 +54,10 @@ export function useSystemPrompt(): UseSystemPromptReturn {
                 return true;
             }
             window.electronAPI.log.warn('setActive failed:', result.error);
+            notify.error(t('errors.set_prompt_failed', { reason: formatIpcError(t, result.error) }));
         } catch (err) {
             window.electronAPI.log.error('setActive error:', err);
+            notify.error(t('errors.set_prompt_failed', { reason: formatIpcError(t, 'UNKNOWN') }));
         }
         return false;
     }

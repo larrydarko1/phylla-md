@@ -2,6 +2,8 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { ref } from 'vue';
 
 import { useConversationHistory } from '@/renderer/composables/ai/useConversationHistory';
+import { useNotifications } from '@/renderer/composables/ui/useNotifications';
+import { i18n } from '@/renderer/i18n';
 import type { AiStatus, Conversation } from '@/schemas/ai';
 import type { ChatMessage } from '@/schemas/chat';
 import type { ElectronAPI } from '@/schemas/electron';
@@ -446,5 +448,82 @@ describe('useConversationHistory', () => {
             const old = new Date(Date.now() - 10 * 86_400_000);
             expect(history.formatRelativeDate(old.toISOString())).toBe(old.toLocaleDateString());
         });
+    });
+});
+
+describe('failure notices', () => {
+    const { notifications, dismiss } = useNotifications();
+    const shown = (): string[] => notifications.value.map((notification) => notification.message);
+    const { t } = i18n.global;
+    const unknown = (key: string): string => t(key, { reason: t('errors.unknown') });
+
+    beforeEach(() => {
+        for (const notification of [...notifications.value]) dismiss(notification.id);
+    });
+
+    it('says so when the past chats come back failed', async () => {
+        const { history } = makeHistory();
+        mockConversationList.mockResolvedValueOnce({ success: false, conversations: [], error: 'ACCESS_DENIED' });
+        await history.refreshConversationList();
+        expect(shown()).toEqual([t('errors.list_conversations_failed', { reason: t('errors.access_denied') })]);
+    });
+
+    it('says so when listing the past chats throws', async () => {
+        const { history } = makeHistory();
+        mockConversationList.mockRejectedValueOnce(new Error('ipc'));
+        await history.refreshConversationList();
+        expect(shown()).toEqual([unknown('errors.list_conversations_failed')]);
+    });
+
+    it('says so when the chat cannot be added to the history', async () => {
+        const { history } = makeHistory();
+        mockConversationCreate.mockResolvedValueOnce({ success: false, error: 'DISK_FULL' });
+        await history.createNewConversation();
+        expect(shown()).toEqual([t('errors.create_conversation_failed', { reason: t('errors.disk_full') })]);
+    });
+
+    it('says so when creating the history entry throws', async () => {
+        const { history } = makeHistory();
+        mockConversationCreate.mockRejectedValueOnce(new Error('ipc'));
+        await history.createNewConversation();
+        expect(shown()).toEqual([unknown('errors.create_conversation_failed')]);
+    });
+
+    it('says so when the model keeps the last chat', async () => {
+        const { history } = makeHistory();
+        mockAiResetChat.mockRejectedValueOnce(new Error('ipc'));
+        await history.startNewConversation();
+        expect(shown()).toEqual([unknown('errors.reset_chat_failed')]);
+    });
+
+    it('shows one notice when both the chat and its token count fail to save', async () => {
+        const { history } = makeHistory();
+        history.currentConversationId.value = 'conv-1';
+        mockConversationLoad.mockRejectedValueOnce(new Error('ipc')).mockRejectedValueOnce(new Error('ipc'));
+        await history.saveCurrentConversation();
+        await history.saveTokenCountToConversation();
+        expect(shown()).toEqual([unknown('errors.save_conversation_failed')]);
+    });
+
+    it('says so when a chat cannot be opened', async () => {
+        const { history } = makeHistory();
+        mockConversationLoad.mockRejectedValueOnce(new Error('ipc'));
+        await history.loadConversation('conv-2');
+        expect(shown()).toEqual([unknown('errors.load_conversation_failed')]);
+    });
+
+    it('says so when a chat cannot be deleted', async () => {
+        const { history } = makeHistory();
+        mockConversationDelete.mockRejectedValueOnce(new Error('ipc'));
+        await history.deleteConversation('conv-2');
+        expect(shown()).toEqual([unknown('errors.delete_conversation_failed')]);
+    });
+
+    it('says so when a chat cannot be renamed', async () => {
+        const { history } = makeHistory();
+        history.renameValue.value = 'New title';
+        mockConversationRename.mockRejectedValueOnce(new Error('ipc'));
+        await history.confirmRename('conv-2');
+        expect(shown()).toEqual([unknown('errors.rename_conversation_failed')]);
     });
 });

@@ -2,6 +2,7 @@ import { assert, describe, it, expect, vi, beforeEach } from 'vitest';
 
 import { useNotifications } from '@/renderer/composables/ui/useNotifications';
 import { useVault } from '@/renderer/composables/vault/useVault';
+import { i18n } from '@/renderer/i18n';
 import type { ElectronAPI } from '@/schemas/electron';
 import type { FileInfo, FolderInfo } from '@/schemas/vault';
 
@@ -131,6 +132,16 @@ describe('useVault', () => {
             await vault.loadVault();
             expect(mockAPI.watchFolder).toHaveBeenCalledWith();
         });
+
+        it('says so when the folder cannot be watched', async () => {
+            mockAPI.scanFolder.mockResolvedValue({ success: true, root: '/vault', files: [], folders: [] });
+            mockAPI.watchFolder.mockRejectedValueOnce(new Error('too many watchers'));
+            await vault.loadVault();
+            const { t } = i18n.global;
+            expect(notifications.value.map((n) => n.message)).toEqual([
+                t('errors.watch_folder_failed', { reason: t('errors.unknown') }),
+            ]);
+        });
     });
 
     describe('refreshFiles', () => {
@@ -253,6 +264,20 @@ describe('useVault', () => {
             mockAPI.scanFolder.mockResolvedValue({ success: true, root: '/vault', files: [renamedFile], folders: [] });
             const result = await vault.renameFile(existingFile, 'new');
             expect(result?.path).toBe(renamedFile.path);
+        });
+
+        it('says so when the notes embedding the file keep its old name', async () => {
+            const renamedFile = makeFile('new.md');
+            mockAPI.renameFile.mockResolvedValue({ success: true, newPath: renamedFile.path });
+            mockAPI.scanFolder.mockResolvedValue({ success: true, root: '/vault', files: [renamedFile], folders: [] });
+            mockAPI.updateEmbedRefs.mockRejectedValueOnce(new Error('ipc'));
+            await vault.renameFile(existingFile, 'new');
+            const { t } = i18n.global;
+            await vi.waitFor(() =>
+                expect(notifications.value.map((n) => n.message)).toEqual([
+                    t('errors.update_embeds_failed', { name: 'old.md', reason: t('errors.unknown') }),
+                ]),
+            );
         });
 
         it('returns null and shows an error notification on failure', async () => {

@@ -10,6 +10,9 @@
 
 import { ref, type Ref } from 'vue';
 
+import { notify } from '@/renderer/composables/ui/useNotifications';
+import { i18n } from '@/renderer/i18n';
+import { formatIpcError } from '@/renderer/utils/ipcError';
 import type { ThemeInfo } from '@/schemas/vault';
 
 type UseThemeReturn = {
@@ -28,6 +31,8 @@ const themes = ref<ThemeInfo[]>([]);
 const activeId = ref<string>('dark');
 const isLoading = ref(false);
 
+const { t } = i18n.global;
+
 export function useTheme(): UseThemeReturn {
     async function refresh(): Promise<void> {
         isLoading.value = true;
@@ -38,9 +43,12 @@ export function useTheme(): UseThemeReturn {
                 activeId.value = result.activeId;
                 const active = result.themes.find((t): boolean => t.id === result.activeId) ?? result.themes[0];
                 if (active !== undefined) applyTheme(active);
+            } else {
+                notify.error(t('errors.list_themes_failed', { reason: formatIpcError(t, result.error) }));
             }
         } catch (err) {
             window.electronAPI.log.error('Failed to list themes:', err);
+            notify.error(t('errors.list_themes_failed', { reason: formatIpcError(t, 'UNKNOWN') }));
         } finally {
             isLoading.value = false;
         }
@@ -64,8 +72,10 @@ export function useTheme(): UseThemeReturn {
                 return true;
             }
             window.electronAPI.log.warn('themeSetActive failed:', result.error);
+            notify.error(t('errors.set_theme_failed', { reason: formatIpcError(t, result.error) }));
         } catch (err) {
             window.electronAPI.log.error('themeSetActive error:', err);
+            notify.error(t('errors.set_theme_failed', { reason: formatIpcError(t, 'UNKNOWN') }));
         }
         return false;
     }
@@ -75,6 +85,7 @@ export function useTheme(): UseThemeReturn {
             await window.electronAPI.themeOpenPhyllaDir();
         } catch (err) {
             window.electronAPI.log.error('themeOpenPhyllaDir error:', err);
+            notify.error(t('errors.open_folder_failed', { reason: formatIpcError(t, 'UNKNOWN') }));
         }
     }
 

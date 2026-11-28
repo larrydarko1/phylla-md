@@ -6,7 +6,12 @@
 
 import { ref, computed, onUnmounted, type ComputedRef, type Ref } from 'vue';
 
+import { notify } from '@/renderer/composables/ui/useNotifications';
+import { i18n } from '@/renderer/i18n';
 import { convertWebMToWav, arrayBufferToBase64 } from '@/renderer/utils/audio';
+import { formatIpcError } from '@/renderer/utils/ipcError';
+
+const { t } = i18n.global;
 
 export function useAudioRecorder(
     getCurrentFolder: () => string | null,
@@ -87,8 +92,10 @@ export function useAudioRecorder(
 
             const result = await window.electronAPI.saveAudioRecording(folder, fileName, base64);
             if (result.success && typeof result.path === 'string' && result.path !== '') onSaved(result.path);
+            else notify.error(t('errors.save_recording_failed', { reason: formatIpcError(t, result.error) }));
         } catch (error) {
             window.electronAPI.log.error('[useAudioRecorder] Failed to save recording:', error);
+            notify.error(t('errors.save_recording_failed', { reason: formatIpcError(t, 'UNKNOWN') }));
         }
     }
 

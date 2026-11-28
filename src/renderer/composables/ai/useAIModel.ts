@@ -5,7 +5,9 @@
 import { ref, shallowRef, computed, onMounted, onUnmounted, type ComputedRef, type Ref, type ShallowRef } from 'vue';
 import { useI18n } from 'vue-i18n';
 
+import { notify } from '@/renderer/composables/ui/useNotifications';
 import { toModelTurns } from '@/renderer/utils/chat';
+import { formatIpcError } from '@/renderer/utils/ipcError';
 import type { AiModelInfo, AiStatus } from '@/schemas/ai';
 import type { ChatMessage } from '@/schemas/chat';
 import type { IpcErrorCode } from '@/schemas/errors';
@@ -117,8 +119,10 @@ export function useAIModel(): UseAIModelReturn {
         try {
             const result = await window.electronAPI.aiListModels();
             if (result.success) availableModels.value = result.models;
+            else notify.error(t('errors.list_models_failed', { reason: formatIpcError(t, result.error) }));
         } catch (error) {
             window.electronAPI.log.error('Failed to list models:', error);
+            notify.error(t('errors.list_models_failed', { reason: formatIpcError(t, 'UNKNOWN') }));
         }
     }
 
@@ -127,6 +131,10 @@ export function useAIModel(): UseAIModelReturn {
             status.value = await window.electronAPI.aiGetStatus();
         } catch (error) {
             window.electronAPI.log.error('Failed to get AI status:', error);
+            // Polled after every answer, so one notice stands for every failed read
+            notify.error(t('errors.model_status_failed', { reason: formatIpcError(t, 'UNKNOWN') }), {
+                id: 'ai-status',
+            });
         }
     }
 
@@ -162,6 +170,7 @@ export function useAIModel(): UseAIModelReturn {
             if (previousModelMatch.value !== null) selectedModelPath.value = previousModelMatch.value.path;
         } catch (error) {
             window.electronAPI.log.error('Failed to unload model:', error);
+            notify.error(t('errors.unload_model_failed', { reason: formatIpcError(t, 'UNKNOWN') }));
         }
     }
 
@@ -180,6 +189,7 @@ export function useAIModel(): UseAIModelReturn {
                 await window.electronAPI.aiRestoreChatHistory(toModelTurns(chatHistory));
             } catch (err) {
                 window.electronAPI.log.error('Failed to restore chat history:', err);
+                notify.error(t('errors.restore_chat_failed', { reason: formatIpcError(t, 'UNKNOWN') }));
             }
         }
         return result;
@@ -190,6 +200,7 @@ export function useAIModel(): UseAIModelReturn {
             await window.electronAPI.aiOpenPhyllaDir();
         } catch (error) {
             window.electronAPI.log.error('Failed to open models dir:', error);
+            notify.error(t('errors.open_folder_failed', { reason: formatIpcError(t, 'UNKNOWN') }));
         }
     }
 

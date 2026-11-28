@@ -1,6 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 import { useLanguage } from '@/renderer/composables/ui/useLanguage';
+import { useNotifications } from '@/renderer/composables/ui/useNotifications';
+import { i18n } from '@/renderer/i18n';
 
 vi.mock('vue-i18n', () => ({
     useI18n: () => ({
@@ -13,6 +15,7 @@ const mockAPI = {
     languageList: vi.fn(),
     languageSetActive: vi.fn(),
     languageOpenPhyllaDir: vi.fn(),
+    languageLoad: vi.fn(),
     log: { error: vi.fn(), warn: vi.fn() },
 };
 
@@ -162,5 +165,68 @@ describe('useLanguage', () => {
             await language.refresh();
             expect(language.languages.value).toHaveLength(0);
         });
+    });
+});
+
+describe('failure notices', () => {
+    const { notifications, dismiss } = useNotifications();
+    const shown = (): string[] => notifications.value.map((notification) => notification.message);
+    const { t } = i18n.global;
+
+    beforeEach(() => {
+        for (const notification of [...notifications.value]) dismiss(notification.id);
+    });
+
+    it('says so when the languages come back failed', async () => {
+        mockAPI.languageList.mockResolvedValueOnce({ success: false, error: 'ACCESS_DENIED' });
+        await useLanguage().refresh();
+        expect(shown()).toEqual([t('errors.list_languages_failed', { reason: t('errors.access_denied') })]);
+    });
+
+    it('says so when listing the languages throws', async () => {
+        mockAPI.languageList.mockRejectedValueOnce(new Error('ipc'));
+        await useLanguage().refresh();
+        expect(shown()).toEqual([t('errors.list_languages_failed', { reason: t('errors.unknown') })]);
+    });
+
+    it.each([
+        ['comes back failed', { success: false, error: 'NOT_FOUND' }],
+        ['is not a tree of messages', { success: true, content: { app: 5 } }],
+    ])('names the language file when it %s', async (_case, answer) => {
+        mockAPI.languageList.mockResolvedValueOnce({ success: true, languages: [enLanguage], activeId: 'en' });
+        mockAPI.languageLoad.mockResolvedValueOnce(answer);
+        await useLanguage().refresh();
+        expect(shown()).toEqual([t('errors.language_file_failed', { file: 'en.json' })]);
+    });
+
+    it('names the language file when reading it throws', async () => {
+        mockAPI.languageList.mockResolvedValueOnce({ success: true, languages: [enLanguage], activeId: 'en' });
+        mockAPI.languageLoad.mockRejectedValueOnce(new Error('ipc'));
+        await useLanguage().refresh();
+        expect(shown()).toEqual([t('errors.language_file_failed', { file: 'en.json' })]);
+    });
+
+    it('says so when the language cannot be switched', async () => {
+        const language = useLanguage();
+        language.languages.value = [enLanguage, itLanguage];
+        language.activeId.value = 'en';
+        mockAPI.languageSetActive.mockResolvedValueOnce({ success: false, error: 'ACCESS_DENIED' });
+        await language.setActive('it');
+        expect(shown()).toEqual([t('errors.set_language_failed', { reason: t('errors.access_denied') })]);
+    });
+
+    it('says so when switching the language throws', async () => {
+        const language = useLanguage();
+        language.languages.value = [enLanguage, itLanguage];
+        language.activeId.value = 'en';
+        mockAPI.languageSetActive.mockRejectedValueOnce(new Error('ipc'));
+        await language.setActive('it');
+        expect(shown()).toEqual([t('errors.set_language_failed', { reason: t('errors.unknown') })]);
+    });
+
+    it('says so when the languages folder cannot be opened', async () => {
+        mockAPI.languageOpenPhyllaDir.mockRejectedValueOnce(new Error('ipc'));
+        await useLanguage().openLocalesFolder();
+        expect(shown()).toEqual([t('errors.open_folder_failed', { reason: t('errors.unknown') })]);
     });
 });

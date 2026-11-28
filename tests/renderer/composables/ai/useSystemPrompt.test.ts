@@ -1,6 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 import { useSystemPrompt } from '@/renderer/composables/ai/useSystemPrompt';
+import { useNotifications } from '@/renderer/composables/ui/useNotifications';
+import { i18n } from '@/renderer/i18n';
 
 const mockAPI = {
     systemPromptList: vi.fn(),
@@ -111,5 +113,39 @@ describe('useSystemPrompt', () => {
             const result = await sp.setActive('coding');
             expect(result).toBe(false);
         });
+    });
+});
+
+describe('failure notices', () => {
+    const { notifications, dismiss } = useNotifications();
+    const shown = (): string[] => notifications.value.map((notification) => notification.message);
+    const { t } = i18n.global;
+
+    beforeEach(() => {
+        for (const notification of [...notifications.value]) dismiss(notification.id);
+    });
+
+    it('says so when the prompts come back failed', async () => {
+        mockAPI.systemPromptList.mockResolvedValueOnce({ success: false, error: 'NOT_FOUND' });
+        await useSystemPrompt().refresh();
+        expect(shown()).toEqual([t('errors.list_prompts_failed', { reason: t('errors.not_found') })]);
+    });
+
+    it('says so when listing the prompts throws', async () => {
+        mockAPI.systemPromptList.mockRejectedValueOnce(new Error('ipc'));
+        await useSystemPrompt().refresh();
+        expect(shown()).toEqual([t('errors.list_prompts_failed', { reason: t('errors.unknown') })]);
+    });
+
+    it('says so when the prompt cannot be switched', async () => {
+        mockAPI.systemPromptSetActive.mockResolvedValueOnce({ success: false, error: 'NOT_FOUND' });
+        await useSystemPrompt().setActive('coding');
+        expect(shown()).toEqual([t('errors.set_prompt_failed', { reason: t('errors.not_found') })]);
+    });
+
+    it('says so when switching the prompt throws', async () => {
+        mockAPI.systemPromptSetActive.mockRejectedValueOnce(new Error('ipc'));
+        await useSystemPrompt().setActive('coding');
+        expect(shown()).toEqual([t('errors.set_prompt_failed', { reason: t('errors.unknown') })]);
     });
 });

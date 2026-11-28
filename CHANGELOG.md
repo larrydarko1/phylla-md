@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Two release runs can no longer overlap, so a release's installers always come from the commit its tag points at.
 - A failed release can only be finished by re-running it. A later commit with the same version now stops with an error instead of shipping its own installers under the earlier commit's tag.
 - Bookmarks no longer disappear when the vault folder is moved or renamed, or when a folder inside it is renamed in Finder or another app. Phylla finds each bookmarked note again the next time it opens the vault, unless two notes could be the one you bookmarked.
+- Phylla now tells you when something you asked for did not happen, instead of failing silently: a chat that could not be saved, opened, renamed or deleted, a theme, language or system prompt that did not switch, a recording or bookmark that was not saved, a note that did not open, dictation that could not start or lost some words, a copy to the clipboard that did not go through, and notes that still embed a renamed file under its old name.
 
 ### Security
 

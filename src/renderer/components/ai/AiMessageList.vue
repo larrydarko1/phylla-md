@@ -10,6 +10,7 @@ import IconEdit from '@/renderer/components/icons/IconEdit.vue';
 import IconRefresh from '@/renderer/components/icons/IconRefresh.vue';
 import IconRetry from '@/renderer/components/icons/IconRetry.vue';
 import IconTrash from '@/renderer/components/icons/IconTrash.vue';
+import { notify } from '@/renderer/composables/ui/useNotifications';
 import type { AiModelInfo, AiStatus } from '@/schemas/ai';
 import type { ChatMessage } from '@/schemas/chat';
 
@@ -117,6 +118,7 @@ async function onMarkdownClick(content: string, event: MouseEvent): Promise<void
         }, 2000);
     } catch (err) {
         window.electronAPI.log.error('Failed to copy code:', err);
+        notify.error(t('errors.copy_failed'));
     }
 }
 

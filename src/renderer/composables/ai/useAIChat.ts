@@ -8,6 +8,7 @@ import { marked } from 'marked';
 import { ref, computed, onMounted, onUnmounted, nextTick, watch } from 'vue';
 import type { Ref } from 'vue';
 
+import { notify } from '@/renderer/composables/ui/useNotifications';
 import { useThrottleFn } from '@/renderer/composables/useThrottle';
 import { i18n } from '@/renderer/i18n';
 import { toModelTurns } from '@/renderer/utils/chat';
@@ -63,6 +64,8 @@ type UseAIChatReturn = {
 // Maximum number of files a user can attach as additional context
 export const MAX_CONTEXT_FILES = 10;
 
+const { t } = i18n.global;
+
 export function useAIChat(deps: AiChatDeps, actions: AiChatActions): UseAIChatReturn {
     const { messages, status, conversationTokenCount, currentConversationId } = deps;
     const {
@@ -109,8 +112,10 @@ export function useAIChat(deps: AiChatDeps, actions: AiChatActions): UseAIChatRe
         try {
             const result = await window.electronAPI.readFile(file.path);
             if (result.success && result.content !== undefined) return result.content;
+            notify.error(t('errors.read_context_failed', { name: file.name, reason: formatIpcError(t, result.error) }));
         } catch (error) {
             window.electronAPI.log.error('Failed to read file for context:', error);
+            notify.error(t('errors.read_context_failed', { name: file.name, reason: formatIpcError(t, 'UNKNOWN') }));
         }
         return null;
     }
@@ -219,6 +224,7 @@ export function useAIChat(deps: AiChatDeps, actions: AiChatActions): UseAIChatRe
             }, 2000);
         } catch (err) {
             window.electronAPI.log.error('Failed to copy:', err);
+            notify.error(t('errors.copy_failed'));
         }
     }
 
@@ -392,6 +398,7 @@ export function useAIChat(deps: AiChatDeps, actions: AiChatActions): UseAIChatRe
             await window.electronAPI.aiStopChat();
         } catch (error) {
             window.electronAPI.log.error('Failed to stop generation:', error);
+            notify.error(t('errors.stop_chat_failed', { reason: formatIpcError(t, 'UNKNOWN') }));
         } finally {
             isStreaming.value = false;
             userScrolledUp.value = false;
@@ -471,7 +478,6 @@ export function useAIChat(deps: AiChatDeps, actions: AiChatActions): UseAIChatRe
 }
 
 function formatChatFailure(code: IpcErrorCode | undefined): string {
-    const { t } = i18n.global;
     return t('errors.chat_failed', { reason: formatIpcError(t, code) });
 }
 

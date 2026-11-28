@@ -64,6 +64,7 @@ export function useVault(): UseVaultReturn {
             await window.electronAPI.watchFolder();
         } catch (err) {
             window.electronAPI.log.error('Failed to start folder watcher:', err);
+            notify.error(t('errors.watch_folder_failed', { reason: formatIpcError(t, 'UNKNOWN') }));
         }
     }
 
@@ -200,11 +201,15 @@ export function useVault(): UseVaultReturn {
             if (result.success && result.newPath !== undefined && result.newPath !== '') {
                 // Cascade: update ![[embed]] references in all md files
                 if (oldFileName !== newFileName) {
-                    window.electronAPI
-                        .updateEmbedRefs(oldFileName, newFileName)
-                        .catch((err: unknown): void =>
-                            window.electronAPI.log.error('Failed to update embed references:', err),
+                    window.electronAPI.updateEmbedRefs(oldFileName, newFileName).catch((err: unknown): void => {
+                        window.electronAPI.log.error('Failed to update embed references:', err);
+                        notify.error(
+                            t('errors.update_embeds_failed', {
+                                name: oldFileName,
+                                reason: formatIpcError(t, 'UNKNOWN'),
+                            }),
                         );
+                    });
                 }
                 await refreshFiles();
                 return files.value.find((f): boolean => f.path === result.newPath) ?? null;

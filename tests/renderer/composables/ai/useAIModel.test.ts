@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 
 import { useAIModel } from '@/renderer/composables/ai/useAIModel';
+import { useNotifications } from '@/renderer/composables/ui/useNotifications';
 import type { AiModelInfo, AiStatus } from '@/schemas/ai';
 import type { ChatMessage } from '@/schemas/chat';
 import type { ElectronAPI } from '@/schemas/electron';
@@ -392,5 +393,59 @@ describe('useAIModel', () => {
             const m = useAIModel();
             expect(m.truncate('exact', 5)).toBe('exact');
         });
+    });
+});
+
+describe('failure notices', () => {
+    const { notifications, dismiss } = useNotifications();
+    const shown = (): string[] => notifications.value.map((notification) => notification.message);
+
+    beforeEach(() => {
+        for (const notification of [...notifications.value]) dismiss(notification.id);
+    });
+
+    it('says so when the model list comes back failed', async () => {
+        const m = useAIModel();
+        mockAiListModels.mockResolvedValueOnce({ success: false, models: [], modelsDir: '', error: 'ACCESS_DENIED' });
+        await m.refreshModels();
+        expect(shown()).toEqual(['errors.list_models_failed']);
+    });
+
+    it('says so when listing the models throws', async () => {
+        const m = useAIModel();
+        mockAiListModels.mockRejectedValueOnce(new Error('ipc'));
+        await m.refreshModels();
+        expect(shown()).toEqual(['errors.list_models_failed']);
+    });
+
+    it('shows one notice however many status reads fail', async () => {
+        const m = useAIModel();
+        mockAiGetStatus.mockRejectedValueOnce(new Error('ipc')).mockRejectedValueOnce(new Error('ipc'));
+        await m.refreshStatus();
+        await m.refreshStatus();
+        expect(shown()).toEqual(['errors.model_status_failed']);
+    });
+
+    it('says so when the model cannot be unloaded', async () => {
+        const m = useAIModel();
+        mockAiUnloadModel.mockRejectedValueOnce(new Error('model busy'));
+        await m.unloadModel();
+        expect(shown()).toEqual(['errors.unload_model_failed']);
+    });
+
+    it('says so when the model cannot be given the chat history', async () => {
+        const m = useAIModel();
+        m.availableModels.value = [makeModel({ name: 'prev.gguf', path: '/models/prev.gguf' })];
+        m.lastUsedModelName.value = 'prev.gguf';
+        mockAiRestoreChatHistory.mockRejectedValueOnce(new Error('restore failed'));
+        await m.loadPreviousModel([{ role: 'user', content: 'Hi' }], { hasActiveConversation: true });
+        expect(shown()).toEqual(['errors.restore_chat_failed']);
+    });
+
+    it('says so when the models folder cannot be opened', async () => {
+        const m = useAIModel();
+        mockAiOpenPhyllaDir.mockRejectedValueOnce(new Error('permission denied'));
+        await m.openModelsFolder();
+        expect(shown()).toEqual(['errors.open_folder_failed']);
     });
 });

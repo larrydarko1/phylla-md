@@ -4,6 +4,10 @@
 
 import { ref, type Ref } from 'vue';
 
+import { notify } from '@/renderer/composables/ui/useNotifications';
+import { i18n } from '@/renderer/i18n';
+import { formatIpcError } from '@/renderer/utils/ipcError';
+
 type UseBookmarksReturn = {
     bookmarkedFiles: Ref<string[]>;
     loadBookmarks: () => Promise<void>;
@@ -11,6 +15,8 @@ type UseBookmarksReturn = {
     removeBookmark: (filePath: string) => void;
     relocateBookmark: (oldPath: string, newPath: string) => void;
 };
+
+const { t } = i18n.global;
 
 export function useBookmarks(_getCurrentFolder: () => string | null): UseBookmarksReturn {
     const bookmarkedFiles = ref<string[]>([]);
@@ -26,9 +32,13 @@ export function useBookmarks(_getCurrentFolder: () => string | null): UseBookmar
 
     async function save(): Promise<void> {
         try {
-            await window.electronAPI.bookmarksSave([...bookmarkedFiles.value]);
-        } catch {
-            // Best-effort — don't surface save errors to the user
+            const result = await window.electronAPI.bookmarksSave([...bookmarkedFiles.value]);
+            if (!result.success) {
+                notify.error(t('errors.save_bookmarks_failed', { reason: formatIpcError(t, result.error) }));
+            }
+        } catch (error) {
+            window.electronAPI.log.error('Failed to save bookmarks:', error);
+            notify.error(t('errors.save_bookmarks_failed', { reason: formatIpcError(t, 'UNKNOWN') }));
         }
     }
 

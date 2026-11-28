@@ -2,9 +2,12 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { ref, createApp, defineComponent, h } from 'vue';
 
 import { useAIChat, MAX_CONTEXT_FILES } from '@/renderer/composables/ai/useAIChat';
+import { useNotifications } from '@/renderer/composables/ui/useNotifications';
+import { i18n } from '@/renderer/i18n';
 import type { AiStatus } from '@/schemas/ai';
 import type { ChatMessage } from '@/schemas/chat';
 import type { ElectronAPI } from '@/schemas/electron';
+import type { FileInfo } from '@/schemas/vault';
 
 const mockAiResetChat = vi.fn().mockResolvedValue({ success: true });
 const mockAiRestoreChatHistory = vi.fn<ElectronAPI['aiRestoreChatHistory']>().mockResolvedValue({ success: true });
@@ -750,5 +753,57 @@ describe('useAIChat', () => {
             expect(window.electronAPI.log.error).toHaveBeenCalled();
             expect(chat.isStreaming.value).toBe(false);
         });
+    });
+});
+
+describe('failure notices', () => {
+    const { notifications, dismiss } = useNotifications();
+    const shown = (): string[] => notifications.value.map((notification) => notification.message);
+    const { t } = i18n.global;
+    const note: FileInfo = {
+        name: 'a.md',
+        path: '/vault/a.md',
+        relativePath: 'a.md',
+        extension: '.md',
+        size: 0,
+        modified: '',
+        folder: '.',
+    };
+
+    beforeEach(() => {
+        for (const notification of [...notifications.value]) dismiss(notification.id);
+    });
+
+    it('says which attached file was left out when it cannot be read', async () => {
+        const { chat } = makeChat();
+        mockReadFile.mockResolvedValueOnce({ success: false, error: 'NOT_FOUND' });
+        chat.addContextFile(note);
+        chat.inputMessage.value = 'Hi';
+        await chat.sendMessage();
+        expect(shown()).toEqual([t('errors.read_context_failed', { name: 'a.md', reason: t('errors.not_found') })]);
+    });
+
+    it('says which attached file was left out when reading it throws', async () => {
+        const { chat } = makeChat();
+        mockReadFile.mockRejectedValueOnce(new Error('boom'));
+        chat.addContextFile(note);
+        chat.inputMessage.value = 'Hi';
+        await chat.sendMessage();
+        expect(shown()).toEqual([t('errors.read_context_failed', { name: 'a.md', reason: t('errors.unknown') })]);
+    });
+
+    it('says so when a message cannot be copied', async () => {
+        const { chat } = makeChat();
+        vi.mocked(window.electronAPI.writeClipboard).mockRejectedValueOnce(new Error('denied'));
+        await chat.copyMessage('text', 0);
+        expect(shown()).toEqual([t('errors.copy_failed')]);
+        expect(chat.copiedIndex.value).toBeNull();
+    });
+
+    it('says so when the answer cannot be stopped', async () => {
+        const { chat } = makeChat();
+        mockAiStopChat.mockRejectedValueOnce(new Error('ipc'));
+        await chat.stopGeneration();
+        expect(shown()).toEqual([t('errors.stop_chat_failed', { reason: t('errors.unknown') })]);
     });
 });
