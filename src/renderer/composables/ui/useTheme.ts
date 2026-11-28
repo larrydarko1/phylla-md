@@ -3,7 +3,7 @@
  *
  * The library of themes lives at ~/.phylla/themes/*.json and is hand-edited
  * by the user. This composable lists them, applies the active one to
- * <html> by setting CSS custom properties + data-theme, and switches active.
+ * <html> by setting CSS custom properties, and switches active.
  *
  * Architecture mirrors useSystemPrompt.
  */
