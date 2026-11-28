@@ -25,8 +25,6 @@ type UseLanguageReturn = {
     openLocalesFolder: () => Promise<void>;
 };
 
-const ACTIVE_LANGUAGE_LS_KEY = 'phylla-language-id';
-
 // Singleton state — one language applies app-wide.
 const languages: Ref<LanguageInfo[]> = ref<LanguageInfo[]>([]);
 const activeId: Ref<string> = ref<string>('en');
@@ -77,11 +75,6 @@ export function useLanguage(): UseLanguageReturn {
                 if (messages !== null) i18n.global.setLocaleMessage<LocaleMessages>(id, messages);
                 activeId.value = id;
                 locale.value = id;
-                try {
-                    localStorage.setItem(ACTIVE_LANGUAGE_LS_KEY, id);
-                } catch {
-                    /* ignore quota errors */
-                }
                 return true;
             }
             window.electronAPI.log.warn('languageSetActive failed:', result.error);

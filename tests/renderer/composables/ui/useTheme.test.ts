@@ -11,22 +11,6 @@ const mockAPI = {
     log: { error: vi.fn(), warn: vi.fn() },
 };
 
-const localStorageMock = (() => {
-    let store: Record<string, string> = {};
-    return {
-        getItem: vi.fn((key: string) => store[key] ?? null),
-        setItem: vi.fn((key: string, value: string) => {
-            store[key] = value;
-        }),
-        removeItem: vi.fn((key: string) => {
-            delete store[key];
-        }),
-        clear: vi.fn(() => {
-            store = {};
-        }),
-    };
-})();
-
 const darkTheme = {
     id: 'dark',
     name: 'Dark',
@@ -49,14 +33,11 @@ Object.defineProperty(window, 'electronAPI', {
     configurable: true,
 });
 
-Object.defineProperty(globalThis, 'localStorage', { value: localStorageMock, writable: true });
-
 describe('useTheme', () => {
     let theme: ReturnType<typeof useTheme>;
 
     beforeEach(() => {
         vi.clearAllMocks();
-        localStorageMock.clear();
         theme = useTheme();
     });
 
@@ -125,12 +106,6 @@ describe('useTheme', () => {
             mockAPI.themeSetActive.mockResolvedValue({ success: true });
             await theme.setActive('light');
             expect(document.documentElement.style.getPropertyValue('--bg-primary')).toBe('#ffffff');
-        });
-
-        it('persists the active theme id to localStorage', async () => {
-            mockAPI.themeSetActive.mockResolvedValue({ success: true });
-            await theme.setActive('light');
-            expect(localStorageMock.setItem).toHaveBeenCalledWith('phylla-theme-id', 'light');
         });
 
         it('returns false when the requested theme id is not in the themes list', async () => {

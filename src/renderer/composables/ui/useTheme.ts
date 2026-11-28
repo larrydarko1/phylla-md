@@ -24,8 +24,6 @@ type UseThemeReturn = {
     openThemesFolder: () => Promise<void>;
 };
 
-const ACTIVE_ID_LS_KEY = 'phylla-theme-id';
-
 // Singleton state — one theme applies app-wide.
 const themes = ref<ThemeInfo[]>([]);
 const activeId = ref<string>('dark');
@@ -62,13 +60,6 @@ export function useTheme(): UseThemeReturn {
             if (result.success) {
                 activeId.value = id;
                 applyTheme(theme);
-                // Cache for next launch's first-paint hint (data-theme set
-                // synchronously before refresh() resolves).
-                try {
-                    localStorage.setItem(ACTIVE_ID_LS_KEY, id);
-                } catch {
-                    /* ignore quota errors */
-                }
                 return true;
             }
             window.electronAPI.log.warn('themeSetActive failed:', result.error);
