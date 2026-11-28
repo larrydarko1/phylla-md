@@ -16,7 +16,7 @@ const LENGTH_BASELINE: Record<string, number> = {
     'src/main/services/fs.ts': 654,
     'src/renderer/composables/drawing/useCanvasRenderer.ts': 606,
     'src/renderer/App.vue': 509,
-    'src/renderer/composables/ai/useAIChat.ts': 431,
+    'src/renderer/composables/ai/useAIChat.ts': 425,
     'src/renderer/components/NoteEditor.vue': 413,
     'src/renderer/composables/editor/codemirror/cm-theme.ts': 421,
 };

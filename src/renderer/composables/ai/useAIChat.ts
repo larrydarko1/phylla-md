@@ -120,25 +120,13 @@ export function useAIChat(deps: AiChatDeps, actions: AiChatActions): UseAIChatRe
         return null;
     }
 
-    /** Collects the files the user attached as context, de-duplicated by path. */
-    function collectContextFiles(): FileInfo[] {
-        const files: FileInfo[] = [];
-        const seen = new Set<string>();
-        for (const file of contextFiles.value) {
-            if (!seen.has(file.path)) {
-                files.push(file);
-                seen.add(file.path);
-            }
-        }
-        return files;
-    }
-
     /**
      * Builds the note-context string passed to the model, supporting multiple
      * attached files. Returns null when there is nothing to include.
      */
     async function collectNoteContext(): Promise<string | null> {
-        const files = collectContextFiles();
+        // addContextFile already refuses a second copy of a path
+        const files = contextFiles.value;
         if (files.length === 0) return null;
 
         // Single file: pass raw content.
