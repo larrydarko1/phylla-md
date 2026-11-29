@@ -10,7 +10,9 @@
 import { ref, type Ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 
+import { notify } from '@/renderer/composables/ui/useNotifications';
 import { i18n } from '@/renderer/i18n';
+import { formatIpcError } from '@/renderer/utils/ipcError';
 import { LocaleMessagesSchema, type LocaleMessages } from '@/schemas/json';
 import type { LanguageInfo } from '@/schemas/vault';
 
@@ -23,12 +25,12 @@ type UseLanguageReturn = {
     openLocalesFolder: () => Promise<void>;
 };
 
-const ACTIVE_LANGUAGE_LS_KEY = 'phylla-language-id';
-
 // Singleton state — one language applies app-wide.
 const languages: Ref<LanguageInfo[]> = ref<LanguageInfo[]>([]);
 const activeId: Ref<string> = ref<string>('en');
 const isLoading: Ref<boolean> = ref<boolean>(false);
+
+const { t } = i18n.global;
 
 export function useLanguage(): UseLanguageReturn {
     const { locale } = useI18n();
@@ -49,9 +51,12 @@ export function useLanguage(): UseLanguageReturn {
 
                 activeId.value = id;
                 locale.value = id;
+            } else {
+                notify.error(t('errors.list_languages_failed', { reason: formatIpcError(t, result.error) }));
             }
         } catch (err) {
             window.electronAPI.log.error('Failed to list languages:', err);
+            notify.error(t('errors.list_languages_failed', { reason: formatIpcError(t, 'UNKNOWN') }));
         } finally {
             isLoading.value = false;
         }
@@ -70,16 +75,13 @@ export function useLanguage(): UseLanguageReturn {
                 if (messages !== null) i18n.global.setLocaleMessage<LocaleMessages>(id, messages);
                 activeId.value = id;
                 locale.value = id;
-                try {
-                    localStorage.setItem(ACTIVE_LANGUAGE_LS_KEY, id);
-                } catch {
-                    /* ignore quota errors */
-                }
                 return true;
             }
             window.electronAPI.log.warn('languageSetActive failed:', result.error);
+            notify.error(t('errors.set_language_failed', { reason: formatIpcError(t, result.error) }));
         } catch (err) {
             window.electronAPI.log.error('languageSetActive error:', err);
+            notify.error(t('errors.set_language_failed', { reason: formatIpcError(t, 'UNKNOWN') }));
         }
         return false;
     }
@@ -89,6 +91,7 @@ export function useLanguage(): UseLanguageReturn {
             await window.electronAPI.languageOpenPhyllaDir();
         } catch (err) {
             window.electronAPI.log.error('languageOpenPhyllaDir error:', err);
+            notify.error(t('errors.open_folder_failed', { reason: formatIpcError(t, 'UNKNOWN') }));
         }
     }
 
@@ -109,11 +112,15 @@ async function loadLanguageMessages(id: string): Promise<LocaleMessages | null> 
             const parsed = LocaleMessagesSchema.safeParse(result.content);
             if (parsed.success) return parsed.data;
             window.electronAPI.log.warn('Language file is not a tree of messages', { id, issues: parsed.error.issues });
-            return null;
+        } else {
+            window.electronAPI.log.warn('Failed to load language', { id, error: result.error });
         }
-        window.electronAPI.log.warn('Failed to load language', { id, error: result.error });
     } catch (err) {
         window.electronAPI.log.error('Error loading language', { id }, err);
+        notify.error(t('errors.language_file_failed', { file: `${id}.json` }));
+        return null;
     }
+    // vue-i18n falls back to English for every key the language does not supply
+    notify.error(t('errors.language_file_failed', { file: `${id}.json` }));
     return null;
 }

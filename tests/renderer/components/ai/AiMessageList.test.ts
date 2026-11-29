@@ -1,6 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 import AiMessageList from '@/renderer/components/ai/AiMessageList.vue';
+import { useNotifications } from '@/renderer/composables/ui/useNotifications';
+import { i18n } from '@/renderer/i18n';
 import type { AiStatus, AiModelInfo } from '@/schemas/ai';
 import type { ChatMessage } from '@/schemas/chat';
 import { mountWithI18n } from '@test-utils';
@@ -466,6 +468,9 @@ describe('AiMessageList', () => {
 
             await wrapper.find('.ai-code-copy-btn').trigger('click');
             await vi.waitFor(() => expect(mockLogError).toHaveBeenCalled());
+            const { notifications, dismiss } = useNotifications();
+            expect(notifications.value.map((n) => n.message)).toEqual([i18n.global.t('errors.copy_failed')]);
+            for (const notification of [...notifications.value]) dismiss(notification.id);
             wrapper.unmount();
         });
     });

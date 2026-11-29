@@ -63,9 +63,13 @@ export function useNotePersistence(
                 if (file.extension.toLowerCase() === '.md') resolveEmbeds(result.content);
             } else {
                 window.electronAPI.log.error('Failed to read file:', result.error);
+                notify.error(
+                    t('errors.open_file_failed', { name: file.name, reason: formatIpcError(t, result.error) }),
+                );
             }
         } catch (error) {
             window.electronAPI.log.error('Error loading file:', error);
+            notify.error(t('errors.open_file_failed', { name: file.name, reason: formatIpcError(t, 'UNKNOWN') }));
         }
     }
 

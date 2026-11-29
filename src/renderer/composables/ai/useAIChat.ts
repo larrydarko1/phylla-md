@@ -8,6 +8,7 @@ import { marked } from 'marked';
 import { ref, computed, onMounted, onUnmounted, nextTick, watch } from 'vue';
 import type { Ref } from 'vue';
 
+import { notify } from '@/renderer/composables/ui/useNotifications';
 import { useThrottleFn } from '@/renderer/composables/useThrottle';
 import { i18n } from '@/renderer/i18n';
 import { toModelTurns } from '@/renderer/utils/chat';
@@ -63,6 +64,8 @@ type UseAIChatReturn = {
 // Maximum number of files a user can attach as additional context
 export const MAX_CONTEXT_FILES = 10;
 
+const { t } = i18n.global;
+
 export function useAIChat(deps: AiChatDeps, actions: AiChatActions): UseAIChatReturn {
     const { messages, status, conversationTokenCount, currentConversationId } = deps;
     const {
@@ -109,23 +112,12 @@ export function useAIChat(deps: AiChatDeps, actions: AiChatActions): UseAIChatRe
         try {
             const result = await window.electronAPI.readFile(file.path);
             if (result.success && result.content !== undefined) return result.content;
+            notify.error(t('errors.read_context_failed', { name: file.name, reason: formatIpcError(t, result.error) }));
         } catch (error) {
             window.electronAPI.log.error('Failed to read file for context:', error);
+            notify.error(t('errors.read_context_failed', { name: file.name, reason: formatIpcError(t, 'UNKNOWN') }));
         }
         return null;
-    }
-
-    /** Collects the files the user attached as context, de-duplicated by path. */
-    function collectContextFiles(): FileInfo[] {
-        const files: FileInfo[] = [];
-        const seen = new Set<string>();
-        for (const file of contextFiles.value) {
-            if (!seen.has(file.path)) {
-                files.push(file);
-                seen.add(file.path);
-            }
-        }
-        return files;
     }
 
     /**
@@ -133,7 +125,8 @@ export function useAIChat(deps: AiChatDeps, actions: AiChatActions): UseAIChatRe
      * attached files. Returns null when there is nothing to include.
      */
     async function collectNoteContext(): Promise<string | null> {
-        const files = collectContextFiles();
+        // addContextFile already refuses a second copy of a path
+        const files = contextFiles.value;
         if (files.length === 0) return null;
 
         // Single file: pass raw content.
@@ -219,6 +212,7 @@ export function useAIChat(deps: AiChatDeps, actions: AiChatActions): UseAIChatRe
             }, 2000);
         } catch (err) {
             window.electronAPI.log.error('Failed to copy:', err);
+            notify.error(t('errors.copy_failed'));
         }
     }
 
@@ -392,6 +386,7 @@ export function useAIChat(deps: AiChatDeps, actions: AiChatActions): UseAIChatRe
             await window.electronAPI.aiStopChat();
         } catch (error) {
             window.electronAPI.log.error('Failed to stop generation:', error);
+            notify.error(t('errors.stop_chat_failed', { reason: formatIpcError(t, 'UNKNOWN') }));
         } finally {
             isStreaming.value = false;
             userScrolledUp.value = false;
@@ -471,7 +466,6 @@ export function useAIChat(deps: AiChatDeps, actions: AiChatActions): UseAIChatRe
 }
 
 function formatChatFailure(code: IpcErrorCode | undefined): string {
-    const { t } = i18n.global;
     return t('errors.chat_failed', { reason: formatIpcError(t, code) });
 }
 

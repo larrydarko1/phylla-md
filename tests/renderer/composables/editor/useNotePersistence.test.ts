@@ -111,6 +111,22 @@ describe('useNotePersistence', () => {
             mockAPI.readFile.mockRejectedValue(new Error('IPC failure'));
             await expect(np.loadFile(makeFile())).resolves.not.toThrow();
         });
+
+        it('says which file could not be opened', async () => {
+            mockAPI.readFile.mockResolvedValue({ success: false, error: 'NOT_FOUND' });
+            await np.loadFile(makeFile());
+            expect(notifications.value.map((n) => n.message)).toEqual([
+                'Could not open note.md. It could not be found.',
+            ]);
+        });
+
+        it('says which file could not be opened when the read throws', async () => {
+            mockAPI.readFile.mockRejectedValue(new Error('IPC failure'));
+            await np.loadFile(makeFile());
+            expect(notifications.value.map((n) => n.message)).toEqual([
+                'Could not open note.md. Something went wrong.',
+            ]);
+        });
     });
 
     describe('onContentChange', () => {

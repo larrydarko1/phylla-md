@@ -1,7 +1,9 @@
 import { mount } from '@vue/test-utils';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
+import { useNotifications } from '@/renderer/composables/ui/useNotifications';
 import { useAudioRecorder } from '@/renderer/composables/useAudioRecorder';
+import { i18n } from '@/renderer/i18n';
 
 class MockMediaRecorder {
     state = 'inactive';
@@ -243,5 +245,36 @@ describe('useAudioRecorder', () => {
             wrapper.unmount();
             expect(mockRecorderStop).not.toHaveBeenCalled();
         });
+    });
+});
+
+describe('failure notices', () => {
+    const { notifications, dismiss } = useNotifications();
+    const shown = (): string[] => notifications.value.map((notification) => notification.message);
+    const { t } = i18n.global;
+
+    beforeEach(() => {
+        for (const notification of [...notifications.value]) dismiss(notification.id);
+    });
+
+    it('says so when the recording comes back unsaved', async () => {
+        mockSaveRecording.mockResolvedValueOnce({ success: false, error: 'DISK_FULL' });
+        const { toggle, onSaved, wrapper } = setupComposable('/vault');
+        await toggle();
+        await toggle();
+        await nextTick();
+        expect(onSaved).not.toHaveBeenCalled();
+        expect(shown()).toEqual([t('errors.save_recording_failed', { reason: t('errors.disk_full') })]);
+        wrapper.unmount();
+    });
+
+    it('says so when saving the recording throws', async () => {
+        mockSaveRecording.mockRejectedValueOnce(new Error('disk full'));
+        const { toggle, wrapper } = setupComposable('/vault');
+        await toggle();
+        await toggle();
+        await nextTick();
+        expect(shown()).toEqual([t('errors.save_recording_failed', { reason: t('errors.unknown') })]);
+        wrapper.unmount();
     });
 });

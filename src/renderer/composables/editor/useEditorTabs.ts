@@ -59,7 +59,7 @@ export function useEditorTabs(): UseEditorTabsReturn {
         try {
             localStorage.setItem(key, JSON.stringify(data));
         } catch {
-            // Storage full or unavailable — silently ignore
+            // Only the next start misses reopening these tabs; none open now is lost
         }
     }
 

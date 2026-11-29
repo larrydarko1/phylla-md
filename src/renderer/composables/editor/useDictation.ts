@@ -5,6 +5,9 @@
 
 import { ref, type Ref } from 'vue';
 
+import { notify } from '@/renderer/composables/ui/useNotifications';
+import { i18n } from '@/renderer/i18n';
+
 const DICTATION_WORKLET_CODE = `
 class DictationProcessor extends AudioWorkletProcessor {
     process(inputs) {
@@ -17,6 +20,8 @@ class DictationProcessor extends AudioWorkletProcessor {
 }
 registerProcessor('dictation-processor', DictationProcessor);
 `;
+
+const { t } = i18n.global;
 
 export function useDictation(
     content: Ref<string>,
@@ -74,6 +79,7 @@ export function useDictation(
             });
         } catch (err) {
             window.electronAPI.log.error('Microphone access denied:', err);
+            notify.error(t('errors.microphone_failed'));
             return;
         }
 
@@ -87,6 +93,7 @@ export function useDictation(
             await dictationAudioContext.audioWorklet.addModule(dictationWorkletUrl);
         } catch (err) {
             window.electronAPI.log.error('Failed to load audio worklet:', err);
+            notify.error(t('errors.dictation_failed'));
             URL.revokeObjectURL(dictationWorkletUrl);
             dictationWorkletUrl = null;
             return;
@@ -139,6 +146,8 @@ export function useDictation(
             }
         } catch (err) {
             window.electronAPI.log.error('Transcription error:', err);
+            // A chunk every five seconds: one notice stands for every lost one
+            notify.error(t('errors.transcribe_failed'), { id: 'dictation-transcribe' });
         }
     }
 
@@ -172,8 +181,9 @@ export function useDictation(
                         onContentChange();
                     }
                 })
-                .catch((): void => {
-                    // Silently ignore transcription errors on stop
+                .catch((err: unknown): void => {
+                    window.electronAPI.log.error('Transcription error:', err);
+                    notify.error(t('errors.transcribe_failed'), { id: 'dictation-transcribe' });
                 });
         }
 

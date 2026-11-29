@@ -1,12 +1,15 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { isReactive } from 'vue';
 
+import { useNotifications } from '@/renderer/composables/ui/useNotifications';
 import { useBookmarks } from '@/renderer/composables/vault/useBookmarks';
+import { i18n } from '@/renderer/i18n';
 import type { ElectronAPI } from '@/schemas/electron';
 
 const mockAPI = {
     bookmarksLoad: vi.fn(),
     bookmarksSave: vi.fn<ElectronAPI['bookmarksSave']>(),
+    log: { error: vi.fn() },
 };
 
 Object.defineProperty(window, 'electronAPI', {
@@ -199,5 +202,31 @@ describe('useBookmarks', () => {
             expect(bm.bookmarkedFiles.value).toEqual(['/vault/a.md']);
             expect(mockAPI.bookmarksSave).not.toHaveBeenCalled();
         });
+    });
+});
+
+describe('failure notices', () => {
+    const { notifications, dismiss } = useNotifications();
+    const shown = (): string[] => notifications.value.map((notification) => notification.message);
+    const { t } = i18n.global;
+
+    beforeEach(() => {
+        for (const notification of [...notifications.value]) dismiss(notification.id);
+    });
+
+    it('says so when the bookmarks come back unsaved', async () => {
+        mockAPI.bookmarksSave.mockResolvedValueOnce({ success: false, error: 'ACCESS_DENIED' });
+        useBookmarks(() => '/vault').toggleBookmark('/vault/a.md');
+        await vi.waitFor(() =>
+            expect(shown()).toEqual([t('errors.save_bookmarks_failed', { reason: t('errors.access_denied') })]),
+        );
+    });
+
+    it('says so when saving the bookmarks throws', async () => {
+        mockAPI.bookmarksSave.mockRejectedValueOnce(new Error('ipc'));
+        useBookmarks(() => '/vault').toggleBookmark('/vault/a.md');
+        await vi.waitFor(() =>
+            expect(shown()).toEqual([t('errors.save_bookmarks_failed', { reason: t('errors.unknown') })]),
+        );
     });
 });

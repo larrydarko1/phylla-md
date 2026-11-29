@@ -5,7 +5,10 @@
 import { ref, shallowRef, nextTick, type ShallowRef } from 'vue';
 import type { Ref } from 'vue';
 
+import { notify } from '@/renderer/composables/ui/useNotifications';
+import { i18n } from '@/renderer/i18n';
 import { toModelTurns } from '@/renderer/utils/chat';
+import { formatIpcError } from '@/renderer/utils/ipcError';
 import type { AiStatus, ConversationMessage, ConversationMeta } from '@/schemas/ai';
 import type { ChatMessage } from '@/schemas/chat';
 
@@ -31,6 +34,8 @@ type UseConversationHistoryReturn = {
     cancelRename: () => void;
     formatRelativeDate: (dateStr: string) => string;
 };
+
+const { t } = i18n.global;
 
 export function useConversationHistory(
     status: Ref<AiStatus>,
@@ -61,8 +66,10 @@ export function useConversationHistory(
         try {
             const result = await window.electronAPI.conversationList();
             if (result.success) conversationList.value = result.conversations;
+            else notify.error(t('errors.list_conversations_failed', { reason: formatIpcError(t, result.error) }));
         } catch (error) {
             window.electronAPI.log.error('Failed to list conversations:', error);
+            notify.error(t('errors.list_conversations_failed', { reason: formatIpcError(t, 'UNKNOWN') }));
         }
     }
 
@@ -72,8 +79,10 @@ export function useConversationHistory(
             const modelName = status.value.currentModelName ?? 'unknown';
             const result = await window.electronAPI.conversationCreate(modelName);
             if (result.success && result.conversation != null) currentConversationId.value = result.conversation.id;
+            else notify.error(t('errors.create_conversation_failed', { reason: formatIpcError(t, result.error) }));
         } catch (error) {
             window.electronAPI.log.error('Failed to create conversation:', error);
+            notify.error(t('errors.create_conversation_failed', { reason: formatIpcError(t, 'UNKNOWN') }));
         }
     }
 
@@ -87,6 +96,7 @@ export function useConversationHistory(
             await window.electronAPI.aiResetChat();
         } catch (error) {
             window.electronAPI.log.error('Failed to reset chat:', error);
+            notify.error(t('errors.reset_chat_failed', { reason: formatIpcError(t, 'UNKNOWN') }));
         }
         messages.value = [];
         currentConversationId.value = null;
@@ -108,6 +118,9 @@ export function useConversationHistory(
             }
         } catch (error) {
             window.electronAPI.log.error('Failed to save conversation:', error);
+            notify.error(t('errors.save_conversation_failed', { reason: formatIpcError(t, 'UNKNOWN') }), {
+                id: 'save-conversation',
+            });
         }
     }
 
@@ -121,6 +134,9 @@ export function useConversationHistory(
             }
         } catch (error) {
             window.electronAPI.log.error('Failed to save token count:', error);
+            notify.error(t('errors.save_conversation_failed', { reason: formatIpcError(t, 'UNKNOWN') }), {
+                id: 'save-conversation',
+            });
         }
     }
 
@@ -149,6 +165,7 @@ export function useConversationHistory(
             }
         } catch (error) {
             window.electronAPI.log.error('Failed to load conversation:', error);
+            notify.error(t('errors.load_conversation_failed', { reason: formatIpcError(t, 'UNKNOWN') }));
         }
     }
 
@@ -164,6 +181,7 @@ export function useConversationHistory(
             await refreshConversationList();
         } catch (error) {
             window.electronAPI.log.error('Failed to delete conversation:', error);
+            notify.error(t('errors.delete_conversation_failed', { reason: formatIpcError(t, 'UNKNOWN') }));
         }
     }
 
@@ -189,6 +207,7 @@ export function useConversationHistory(
             await refreshConversationList();
         } catch (error) {
             window.electronAPI.log.error('Failed to rename conversation:', error);
+            notify.error(t('errors.rename_conversation_failed', { reason: formatIpcError(t, 'UNKNOWN') }));
         }
         renamingConversationId.value = null;
         renameValue.value = '';

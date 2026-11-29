@@ -1,6 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
+import { useNotifications } from '@/renderer/composables/ui/useNotifications';
 import { useTheme } from '@/renderer/composables/ui/useTheme';
+import { i18n } from '@/renderer/i18n';
 
 const mockAPI = {
     themeList: vi.fn(),
@@ -8,22 +10,6 @@ const mockAPI = {
     themeOpenPhyllaDir: vi.fn(),
     log: { error: vi.fn(), warn: vi.fn() },
 };
-
-const localStorageMock = (() => {
-    let store: Record<string, string> = {};
-    return {
-        getItem: vi.fn((key: string) => store[key] ?? null),
-        setItem: vi.fn((key: string, value: string) => {
-            store[key] = value;
-        }),
-        removeItem: vi.fn((key: string) => {
-            delete store[key];
-        }),
-        clear: vi.fn(() => {
-            store = {};
-        }),
-    };
-})();
 
 const darkTheme = {
     id: 'dark',
@@ -47,14 +33,11 @@ Object.defineProperty(window, 'electronAPI', {
     configurable: true,
 });
 
-Object.defineProperty(globalThis, 'localStorage', { value: localStorageMock, writable: true });
-
 describe('useTheme', () => {
     let theme: ReturnType<typeof useTheme>;
 
     beforeEach(() => {
         vi.clearAllMocks();
-        localStorageMock.clear();
         theme = useTheme();
     });
 
@@ -125,12 +108,6 @@ describe('useTheme', () => {
             expect(document.documentElement.style.getPropertyValue('--bg-primary')).toBe('#ffffff');
         });
 
-        it('persists the active theme id to localStorage', async () => {
-            mockAPI.themeSetActive.mockResolvedValue({ success: true });
-            await theme.setActive('light');
-            expect(localStorageMock.setItem).toHaveBeenCalledWith('phylla-theme-id', 'light');
-        });
-
         it('returns false when the requested theme id is not in the themes list', async () => {
             const result = await theme.setActive('unknown-theme');
             expect(result).toBe(false);
@@ -161,5 +138,49 @@ describe('useTheme', () => {
             mockAPI.themeOpenPhyllaDir.mockRejectedValue(new Error('shell error'));
             await expect(theme.openThemesFolder()).resolves.not.toThrow();
         });
+    });
+});
+
+describe('failure notices', () => {
+    const { notifications, dismiss } = useNotifications();
+    const shown = (): string[] => notifications.value.map((notification) => notification.message);
+    const { t } = i18n.global;
+
+    beforeEach(() => {
+        for (const notification of [...notifications.value]) dismiss(notification.id);
+    });
+
+    it('says so when the themes come back failed', async () => {
+        mockAPI.themeList.mockResolvedValueOnce({ success: false, error: 'ACCESS_DENIED' });
+        await useTheme().refresh();
+        expect(shown()).toEqual([t('errors.list_themes_failed', { reason: t('errors.access_denied') })]);
+    });
+
+    it('says so when listing the themes throws', async () => {
+        mockAPI.themeList.mockRejectedValueOnce(new Error('ipc'));
+        await useTheme().refresh();
+        expect(shown()).toEqual([t('errors.list_themes_failed', { reason: t('errors.unknown') })]);
+    });
+
+    it('says so when the theme cannot be switched', async () => {
+        const theme = useTheme();
+        theme.themes.value = [darkTheme, lightTheme];
+        mockAPI.themeSetActive.mockResolvedValueOnce({ success: false, error: 'ACCESS_DENIED' });
+        await theme.setActive('light');
+        expect(shown()).toEqual([t('errors.set_theme_failed', { reason: t('errors.access_denied') })]);
+    });
+
+    it('says so when switching the theme throws', async () => {
+        const theme = useTheme();
+        theme.themes.value = [darkTheme, lightTheme];
+        mockAPI.themeSetActive.mockRejectedValueOnce(new Error('ipc'));
+        await theme.setActive('light');
+        expect(shown()).toEqual([t('errors.set_theme_failed', { reason: t('errors.unknown') })]);
+    });
+
+    it('says so when the themes folder cannot be opened', async () => {
+        mockAPI.themeOpenPhyllaDir.mockRejectedValueOnce(new Error('ipc'));
+        await useTheme().openThemesFolder();
+        expect(shown()).toEqual([t('errors.open_folder_failed', { reason: t('errors.unknown') })]);
     });
 });

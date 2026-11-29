@@ -2,6 +2,8 @@ import { assert, describe, it, expect, vi, beforeEach } from 'vitest';
 import { ref } from 'vue';
 
 import { useDictation } from '@/renderer/composables/editor/useDictation';
+import { useNotifications } from '@/renderer/composables/ui/useNotifications';
+import { i18n } from '@/renderer/i18n';
 import type { ElectronAPI } from '@/schemas/electron';
 
 class FakeAudioWorkletNode {
@@ -313,16 +315,6 @@ describe('stopDictation', () => {
         expect(content.value).not.toMatch(/^word {2}/);
     });
 
-    it('handles transcription error silently on stop', async () => {
-        mockSpeechTranscribe.mockRejectedValueOnce(new Error('transcription failed'));
-        const { toggleDictation, stopDictation } = makeDictation();
-        await toggleDictation();
-        sendChunk(new Float32Array([0.1]));
-        stopDictation();
-        await new Promise((r) => setTimeout(r, 50));
-        expect(true).toBe(true); // did not throw
-    });
-
     it('does not call speechTranscribe when no samples were buffered', async () => {
         const { toggleDictation, stopDictation } = makeDictation();
         await toggleDictation();
@@ -427,5 +419,54 @@ describe('resampling', () => {
         const call = mockSpeechTranscribe.mock.calls[0]![0];
         expect(call.length).toBeLessThan(44100);
         expect(call.length).toBeCloseTo(16000, -2);
+    });
+});
+
+describe('failure notices', () => {
+    const { notifications, dismiss } = useNotifications();
+    const shown = (): string[] => notifications.value.map((notification) => notification.message);
+    const { t } = i18n.global;
+
+    beforeEach(() => {
+        for (const notification of [...notifications.value]) dismiss(notification.id);
+    });
+
+    it('says so when the microphone cannot be used', async () => {
+        mockGetUserMedia.mockRejectedValueOnce(new Error('denied'));
+        await makeDictation().toggleDictation();
+        expect(shown()).toEqual([t('errors.microphone_failed')]);
+    });
+
+    it('says so when dictation cannot start', async () => {
+        fakeAudioWorklet.addModule.mockRejectedValueOnce(new Error('worklet failed'));
+        await makeDictation().toggleDictation();
+        expect(shown()).toEqual([t('errors.dictation_failed')]);
+    });
+
+    it('shows one notice however many chunks fail to transcribe', async () => {
+        mockSpeechTranscribe
+            .mockRejectedValueOnce(new Error('api error'))
+            .mockRejectedValueOnce(new Error('api error'));
+        const { toggleDictation, stopDictation } = makeDictation();
+        await toggleDictation();
+        assert.exists(storedIntervalFn);
+        sendChunk(new Float32Array([0.1]));
+        storedIntervalFn();
+        sendChunk(new Float32Array([0.1]));
+        storedIntervalFn();
+        await new Promise((r) => setTimeout(r, 20));
+        stopDictation();
+        expect(shown()).toEqual([t('errors.transcribe_failed')]);
+    });
+
+    it('says so when the last words, sent on stop, fail to transcribe', async () => {
+        mockSpeechTranscribe.mockRejectedValueOnce(new Error('transcription failed'));
+        const { toggleDictation, stopDictation } = makeDictation();
+        await toggleDictation();
+        sendChunk(new Float32Array([0.1]));
+        stopDictation();
+        await new Promise((r) => setTimeout(r, 50));
+        expect(mockLog.error).toHaveBeenCalledWith('Transcription error:', expect.any(Error));
+        expect(shown()).toEqual([t('errors.transcribe_failed')]);
     });
 });
