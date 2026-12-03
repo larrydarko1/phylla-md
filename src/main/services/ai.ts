@@ -109,7 +109,8 @@ async function ensureModelsDir(): Promise<void> {
 async function getLlamaInstance(): Promise<Llama> {
     if (llama !== null) return llama;
     const { getLlama } = await import('node-llama-cpp');
-    llama = await getLlama();
+    // Prebuilt binaries only: building from source runs cmake-js and its tar, which the audit waiver says is unreachable
+    llama = await getLlama({ build: 'never' });
     return llama;
 }
 
