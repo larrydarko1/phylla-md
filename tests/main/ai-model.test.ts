@@ -196,6 +196,17 @@ describe('loadModel (success path)', () => {
         expect(result.modelName).toBe('test-model.gguf');
     });
 
+    it('never builds llama.cpp from source (the tar audit waiver depends on it)', async () => {
+        // A fresh module, because the llama instance is cached once per module
+        vi.resetModules();
+        const fresh = await import('@/main/services/ai');
+        const freshIpc = createFakeIpc();
+        fresh.register(freshIpc, () => null);
+        await freshIpc.invoke('ai:loadModel', modelFilePath());
+        await fresh.cleanup();
+        expect(mockGetLlama).toHaveBeenCalledWith({ build: 'never' });
+    });
+
     it('getStatus reflects loaded model', async () => {
         await ipc.invoke('ai:loadModel', modelFilePath());
         const status = z

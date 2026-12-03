@@ -21,16 +21,43 @@ const LENGTH_BASELINE: Record<string, number> = {
     'src/renderer/composables/editor/codemirror/cm-theme.ts': 421,
 };
 
+/** tar's high advisories, all fixed only in tar 8, which no version of node-llama-cpp → cmake-js accepts yet. */
+const TAR_ADVISORIES = [
+    'GHSA-25mm-r35j-6hgm',
+    'GHSA-mhqm-9wj8-w7r4',
+    'GHSA-jmj2-9c5q-vw73',
+    'GHSA-hqgx-p3r3-2cfg',
+    'GHSA-gvrf-jx37-rjv5',
+    'GHSA-6wwr-g865-f46r',
+    'GHSA-4pf9-5fpx-xmr6',
+    'GHSA-3wwj-8j6r-q339',
+    'GHSA-98v3-7xjr-fg83',
+    'GHSA-wpwg-r92p-fjjh',
+    'GHSA-rgjp-p5j7-w36x',
+    'GHSA-qv2w-fc3h-pm27',
+    'GHSA-mpg7-vg3p-wc3m',
+    'GHSA-ffhw-4r4q-5cwv',
+    'GHSA-7c32-79xj-j3jp',
+    'GHSA-72fp-85cc-g945',
+    'GHSA-xm6h-2993-3ch9',
+    'GHSA-9hmx-4f52-v64x',
+];
+
+const TAR_WAIVER = {
+    package: 'tar',
+    reason: 'Cannot fix here: node-llama-cpp 3.22.4 (latest) uses cmake-js 8.0.0 (latest), which asks for tar ^7.5.6, and only tar 8 is fixed; an override would force a major cmake-js never ran. Unreachable: cmake-js runs tar only when node-llama-cpp builds llama.cpp from source, and ai.ts calls getLlama({ build: "never" }) (tested in ai-model.test.ts), so Phylla only loads prebuilt binaries. Exit: a cmake-js release that accepts tar 8.',
+    expires: '2027-03-01',
+};
+
 export default defineConfig({
     family: 'electron',
     gates: {
         // The allowlist is the one part that is this project's decision, and the goal is for it to stay
         // empty: an entry is only ever right when the fix is out of reach from here.
         'audit': {
-            allowlist: [
-                // Each entry: { id, package, reason, expires }. The reason must say BOTH
-                // why it cannot be fixed here and why it is unreachable in Phylla's code.
-            ],
+            // Each entry: { id, package, reason, expires }. The reason must say BOTH
+            // why it cannot be fixed here and why it is unreachable in Phylla's code.
+            allowlist: TAR_ADVISORIES.map((id) => ({ id, ...TAR_WAIVER })),
         },
         // An SFC filename is PascalCase because it is the component name; everything else under src/ is
         // camelCase, except the `cm-*.ts` CodeMirror extensions under composables/editor/codemirror, named
