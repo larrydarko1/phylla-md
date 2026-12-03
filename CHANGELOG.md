@@ -11,6 +11,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The release schedule in the README: a feature release every quarter, and fixes for urgent bugs within 7 days.
 
+### Changed
+
+- The local AI runs on a newer llama.cpp engine (node-llama-cpp 3.22.4), with its bug fixes for long chats and some model types.
+
 ### Fixed
 
 - Opening the app or a vault no longer auto-selects the first note when no note was previously selected.
