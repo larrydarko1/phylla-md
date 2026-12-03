@@ -22,6 +22,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Security
 
 - A symlink inside your vault can no longer lead Phylla to read, write, move or delete files outside it, for example in a vault someone shared with you. Symlinks that stay inside the vault still work.
+- Updated a component of the local AI that, on Windows, could let a crafted file name run commands (cross-spawn, GHSA-ghv9-86vm-4v8m).
 
 ## [4.0.0] - 2026-10-23
 
