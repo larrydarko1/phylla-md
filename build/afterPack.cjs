@@ -6,6 +6,11 @@
  * 2. Drop the @node-llama-cpp backend packages we are not building. npm resolves these by `cpu`
  *    field, and on linux-x64 that pulls six of them (~696 MB) — including 593 MB of CUDA runtime —
  *    when getLlama() only ever loads one. See LLAMA_KEEP for what each platform keeps.
+ * 3. Refuse to ship if sharp's libvips was left inside app.asar. electron-builder unpacks a package
+ *    only when it holds a .node file, so on Linux and macOS it unpacked sharp's addon but packed
+ *    @img/sharp-libvips-*, whose libvips-cpp the addon links against. The dynamic linker cannot
+ *    read from an asar, so require("sharp") threw, which broke @huggingface/transformers and with
+ *    it dictation. `node_modules/@img/**` in asarUnpack fixes it; this check keeps it fixed.
  */
 
 const fs = require('fs');
@@ -147,6 +152,36 @@ function pruneLlamaBackends(context) {
     );
 }
 
+// On Linux and macOS libvips lives in @img/sharp-libvips-<platform>-<arch>; on Windows it sits
+// beside the addon in @img/sharp-win32-<arch>. Either way a libvips-cpp file must be unpacked.
+function assertLibvipsUnpacked(context) {
+    const resourcesDir = context.packager.getResourcesDir(context.appOutDir);
+    const imgDir = path.join(resourcesDir, 'app.asar.unpacked', 'node_modules', '@img');
+
+    const found = fs.existsSync(imgDir) && findFile(imgDir, (name) => name.startsWith('libvips-cpp'));
+    if (!found) {
+        throw new Error(
+            `[afterPack] no libvips-cpp under ${imgDir} — sharp's native library was packed into ` +
+                `app.asar, where it cannot be loaded, so dictation would fail. Check build.asarUnpack.`,
+        );
+    }
+
+    console.log(`[afterPack] libvips unpacked: ${path.relative(resourcesDir, found)}`);
+}
+
+function findFile(dir, match, depth = 0) {
+    if (depth > 4) return null;
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+        const full = path.join(dir, entry.name);
+        if (entry.isFile() && match(entry.name)) return full;
+        if (entry.isDirectory()) {
+            const hit = findFile(full, match, depth + 1);
+            if (hit) return hit;
+        }
+    }
+    return null;
+}
+
 function dirsIn(dir) {
     return fs
         .readdirSync(dir, { withFileTypes: true })
@@ -166,4 +201,5 @@ function sizeOf(dir) {
 exports.default = async function (context) {
     pruneOnnxRuntime(context);
     pruneLlamaBackends(context);
+    assertLibvipsUnpacked(context);
 };
