@@ -21,7 +21,7 @@ const LENGTH_BASELINE: Record<string, number> = {
     'src/renderer/composables/editor/codemirror/cm-theme.ts': 421,
 };
 
-/** tar's high advisories, all fixed only in tar 8, which no version of node-llama-cpp → cmake-js accepts yet. */
+/** tar's high advisories, all fixed only in tar 8, which neither node-llama-cpp's cmake-js nor electron-builder accepts yet. */
 const TAR_ADVISORIES = [
     'GHSA-25mm-r35j-6hgm',
     'GHSA-mhqm-9wj8-w7r4',
@@ -41,11 +41,14 @@ const TAR_ADVISORIES = [
     'GHSA-72fp-85cc-g945',
     'GHSA-xm6h-2993-3ch9',
     'GHSA-9hmx-4f52-v64x',
+    'GHSA-9239-v992-p74f',
+    'GHSA-5qxq-cgm8-6j7r',
+    'GHSA-343g-5v7x-x325',
 ];
 
 const TAR_WAIVER = {
     package: 'tar',
-    reason: 'Cannot fix here: node-llama-cpp 3.22.4 (latest) uses cmake-js 8.0.0 (latest), which asks for tar ^7.5.6, and only tar 8 is fixed; an override would force a major cmake-js never ran. Unreachable: cmake-js runs tar only when node-llama-cpp builds llama.cpp from source, and ai.ts calls getLlama({ build: "never" }) (tested in ai-model.test.ts), so Phylla only loads prebuilt binaries. Exit: a cmake-js release that accepts tar 8.',
+    reason: 'Cannot fix here: node-llama-cpp 3.22.4 (latest) asks for cmake-js ^8.0.0, and cmake-js 8 asks for tar ^7.5.6; only cmake-js 9 takes tar 8, so an override would force a major node-llama-cpp never ran. electron-builder 26 (app-builder-lib, and node-gyp under @electron/rebuild) also asks for tar ^7.5.7. Unreachable: cmake-js runs tar only when node-llama-cpp builds llama.cpp from source, and ai.ts calls getLlama({ build: "never" }) (tested in ai-model.test.ts), so the shipped app only loads prebuilt binaries; the copy in node_modules on a dev machine or CI runs only if no prebuilt binary fits at install. electron-builder runs only at packaging, on our own files and its pinned tool downloads, never in the app. Exit: a node-llama-cpp release that takes cmake-js 9, and an electron-builder release on tar 8.',
     expires: '2027-03-01',
 };
 

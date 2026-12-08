@@ -569,7 +569,6 @@ phylla-md/
 │   ├── actions/                    # Composite actions (node setup, Whisper model)
 │   └── workflows/
 │       ├── ci.yml                  # Audit, lint, type-check, build, test on every push/PR
-│       ├── pr-title.yml            # Conventional-commit check on PR titles
 │       └── release.yml             # Build & GitHub Release
 ├── electron.vite.config.ts         # electron-vite config (main, preload, renderer)
 ├── vitest.config.ts                # Test runner config (jsdom environment)

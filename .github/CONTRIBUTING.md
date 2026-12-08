@@ -86,8 +86,8 @@ Only the hook's format rule has to pass on each one.
 
 **The PR title has to be a valid conventional commit.** Squash-merge discards the branch's individual
 subjects and uses the PR title as the commit that lands on `main` — so the title is the only thing
-history keeps. `pr-title.yml` lints it on every edit, so a wrong title is a red check rather than a
-surprise at merge time.
+history keeps. No CI check lints it, because the squash-merge dialog lets whoever merges rewrite the
+message after any check has passed; the maintainer checks it there instead.
 
 ```
 feat(editor): added markdown table shortcut     ✅

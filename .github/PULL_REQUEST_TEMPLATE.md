@@ -3,9 +3,9 @@ Two things about this repo that catch people out, both mechanical:
 
   1. The PR TITLE becomes the commit on main. Squash-merge uses it as the commit
      subject, so it must be a conventional commit — `feat(editor): add markdown
-     table shortcut`, not `Add markdown table shortcut`. pr-title.yml runs
-     commitlint against it, so a wrong title is a red check, not a surprise
-     later. Allowed types are in @larrydarko/lint-config (see CONTRIBUTING.md).
+     table shortcut`, not `Add markdown table shortcut`. No CI check runs on
+     it: the squash dialog can rewrite it anyway, so whoever merges checks the
+     message there. Allowed types are in @larrydarko/lint-config (see CONTRIBUTING.md).
   2. `npm run ci:check` is the same gate list CI runs. Running it locally first
      is the difference between one push and six.
 
