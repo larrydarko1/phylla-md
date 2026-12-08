@@ -3,18 +3,6 @@
 name: Node setup
 description: Install Node 24 with an npm cache and restore dependencies from the lockfile.
 
-inputs:
-    ignore-scripts:
-        description: >
-            Skip lifecycle scripts during install. Set this for jobs that only need JavaScript on disk
-            (linting a PR title, for example) — it avoids the onnxruntime postinstall download, which
-            is the bulk of a cold `npm ci`. Never set it for build or test jobs: those need the native
-            binaries the postinstalls fetch. Electron is no longer part of that trade-off — since
-            Electron 42 the binary is fetched on first run rather than by a postinstall, and
-            electron-builder downloads its own copy when packaging.
-        required: false
-        default: 'false'
-
 runs:
     using: composite
 
@@ -25,5 +13,5 @@ runs:
               cache: npm
 
         - name: Install dependencies
-          run: npm ci ${{ inputs.ignore-scripts == 'true' && '--ignore-scripts' || '' }}
+          run: npm ci
           shell: bash
