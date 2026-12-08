@@ -18,6 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The local AI runs on a newer llama.cpp engine (node-llama-cpp 3.22.4), with its bug fixes for long chats and some model types.
 - On Windows and Linux the menu bar is hidden until you press Alt.
 - Updated Electron to 45.5.0.
+- Linux packages no longer bundle ONNX Runtime's CUDA libraries, which dictation never used: it runs on the CPU.
 
 ### Fixed
 
