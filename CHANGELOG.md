@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [4.0.1] - 2026-12-08
+
 ### Added
 
 - The release schedule in the README: a feature release every quarter, and fixes for urgent bugs within 7 days.
@@ -14,6 +16,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - The local AI runs on a newer llama.cpp engine (node-llama-cpp 3.22.4), with its bug fixes for long chats and some model types.
+- On Windows and Linux the menu bar is hidden until you press Alt.
+- Updated Electron to 45.5.0.
 
 ### Fixed
 
@@ -418,7 +422,8 @@ commit, so these releases are written as one, and each line names the version it
 
 - `.rtf` support (1.0.3).
 
-[Unreleased]: https://github.com/larrydarko1/phylla-md/compare/v4.0.0...HEAD
+[Unreleased]: https://github.com/larrydarko1/phylla-md/compare/v4.0.1...HEAD
+[4.0.1]: https://github.com/larrydarko1/phylla-md/compare/v4.0.0...v4.0.1
 [4.0.0]: https://github.com/larrydarko1/phylla-md/compare/v3.1.0...v4.0.0
 [3.1.0]: https://github.com/larrydarko1/phylla-md/compare/v3.0.1...v3.1.0
 [3.0.1]: https://github.com/larrydarko1/phylla-md/compare/v2.6.6...v3.0.1
