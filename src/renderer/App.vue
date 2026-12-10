@@ -30,6 +30,9 @@ import { useFileSelection } from '@/renderer/composables/vault/useFileSelection'
 import { useVault } from '@/renderer/composables/vault/useVault';
 import type { FileInfo } from '@/schemas/vault';
 
+type ExplorerView = 'files' | 'search' | 'bookmarks';
+type SidePanel = 'ai' | 'theme' | 'language';
+
 const { t } = useI18n();
 
 const vault = useVault();
@@ -44,11 +47,9 @@ const activeFile = editorTabs.activeFile;
 const { bookmarkedFiles, toggleBookmark, removeBookmark, relocateBookmark } = bookmarks;
 const renamingFile = ref<FileInfo | null>(null);
 const renamingFolder = ref<string | null>(null);
-const showSearchPanel = ref(false);
-const showBookmarksPanel = ref(false);
-const showAiPanel = ref(false);
-const showThemePanel = ref(false);
-const showLanguagePanel = ref(false);
+// One value each, so opening a view or panel closes the others by construction
+const explorerView = ref<ExplorerView>('files');
+const openPanel = ref<SidePanel | null>(null);
 
 function handleExternalLinkClick(e: MouseEvent): void {
     const closest = e.target instanceof Element ? e.target.closest('a') : null;
@@ -261,15 +262,6 @@ function relocateFolderBookmarks(oldRelativePath: string, newRelativePath: strin
     relocateBookmark(`${vaultRoot}/${oldRelativePath}`, `${vaultRoot}/${newRelativePath}`);
 }
 
-function toggleSearch(): void {
-    showSearchPanel.value = !showSearchPanel.value;
-    if (showSearchPanel.value) showBookmarksPanel.value = false;
-}
-
-function closeSearch(): void {
-    showSearchPanel.value = false;
-}
-
 function handleSearchFileSelect(file: FileInfo, event?: MouseEvent | KeyboardEvent): void {
     selection.selectFile(file, event instanceof MouseEvent ? { event } : {});
     editorTabs.openTab(file);
@@ -278,7 +270,7 @@ function handleSearchFileSelect(file: FileInfo, event?: MouseEvent | KeyboardEve
 function handleSearchFileOpen(file: FileInfo): void {
     selection.openFile(file);
     editorTabs.openTab(file);
-    showSearchPanel.value = false;
+    explorerView.value = 'files';
 }
 
 function handleTabSwitch(index: number): void {
@@ -287,33 +279,12 @@ function handleTabSwitch(index: number): void {
     if (file !== null) selection.openFile(file);
 }
 
-function toggleBookmarks(): void {
-    showBookmarksPanel.value = !showBookmarksPanel.value;
-    if (showBookmarksPanel.value) showSearchPanel.value = false;
+function toggleExplorerView(view: ExplorerView): void {
+    explorerView.value = explorerView.value === view ? 'files' : view;
 }
 
-function toggleAiPanel(): void {
-    showAiPanel.value = !showAiPanel.value;
-    if (showAiPanel.value) {
-        showThemePanel.value = false;
-        showLanguagePanel.value = false;
-    }
-}
-
-function toggleThemePanel(): void {
-    showThemePanel.value = !showThemePanel.value;
-    if (showThemePanel.value) {
-        showAiPanel.value = false;
-        showLanguagePanel.value = false;
-    }
-}
-
-function toggleLanguagePanel(): void {
-    showLanguagePanel.value = !showLanguagePanel.value;
-    if (showLanguagePanel.value) {
-        showAiPanel.value = false;
-        showThemePanel.value = false;
-    }
+function togglePanel(panel: SidePanel): void {
+    openPanel.value = openPanel.value === panel ? null : panel;
 }
 
 onMounted(() => {
@@ -389,20 +360,20 @@ onBeforeUnmount(() => {
                     <div class="menu-pill well stack">
                         <button
                             class="icon-btn icon-btn-lg icon-btn-toggle"
-                            :class="{ active: showSearchPanel }"
+                            :class="{ active: explorerView === 'search' }"
                             :aria-label="t('app.search_files')"
-                            :aria-pressed="showSearchPanel"
-                            @click="toggleSearch">
+                            :aria-pressed="explorerView === 'search'"
+                            @click="toggleExplorerView('search')">
                             <IconSearch
                                 width="14"
                                 height="14" />
                         </button>
                         <button
                             class="icon-btn icon-btn-lg icon-btn-toggle"
-                            :class="{ active: showBookmarksPanel }"
+                            :class="{ active: explorerView === 'bookmarks' }"
                             :aria-label="t('app.view_bookmarks')"
-                            :aria-pressed="showBookmarksPanel"
-                            @click="toggleBookmarks">
+                            :aria-pressed="explorerView === 'bookmarks'"
+                            @click="toggleExplorerView('bookmarks')">
                             <IconStar
                                 width="14"
                                 height="14" />
@@ -426,30 +397,30 @@ onBeforeUnmount(() => {
                     <div class="menu-pill well stack">
                         <button
                             class="icon-btn icon-btn-lg icon-btn-toggle"
-                            :class="{ active: showAiPanel }"
+                            :class="{ active: openPanel === 'ai' }"
                             :aria-label="t('app.ai_assistant')"
-                            :aria-pressed="showAiPanel"
-                            @click="toggleAiPanel">
+                            :aria-pressed="openPanel === 'ai'"
+                            @click="togglePanel('ai')">
                             <IconLightbulb
                                 width="14"
                                 height="14" />
                         </button>
                         <button
                             class="icon-btn icon-btn-lg icon-btn-toggle"
-                            :class="{ active: showThemePanel }"
+                            :class="{ active: openPanel === 'theme' }"
                             :aria-label="t('app.theme_selector')"
-                            :aria-pressed="showThemePanel"
-                            @click="toggleThemePanel">
+                            :aria-pressed="openPanel === 'theme'"
+                            @click="togglePanel('theme')">
                             <IconPalette
                                 width="14"
                                 height="14" />
                         </button>
                         <button
                             class="icon-btn icon-btn-lg icon-btn-toggle"
-                            :class="{ active: showLanguagePanel }"
+                            :class="{ active: openPanel === 'language' }"
                             :aria-label="t('app.language_selector')"
-                            :aria-pressed="showLanguagePanel"
-                            @click="toggleLanguagePanel">
+                            :aria-pressed="openPanel === 'language'"
+                            @click="togglePanel('language')">
                             <IconLanguage
                                 width="14"
                                 height="14" />
@@ -461,7 +432,7 @@ onBeforeUnmount(() => {
                 class="sidebar stack"
                 :aria-label="t('app.file_explorer_and_panels')">
                 <FileExplorer
-                    v-if="!showSearchPanel && !showBookmarksPanel"
+                    v-if="explorerView === 'files'"
                     :aria-label="t('app.file_explorer')"
                     :files="files"
                     :folders="folders"
@@ -485,16 +456,16 @@ onBeforeUnmount(() => {
                     @move-folder="handleFolderMove"
                     @toggle-bookmark="toggleBookmark" />
                 <SearchPanel
-                    v-else-if="showSearchPanel"
+                    v-else-if="explorerView === 'search'"
                     :files="files"
                     :selected-files="selectedFiles"
                     :active-file="activeFile"
                     :aria-label="t('app.search_results')"
                     @select-file="handleSearchFileSelect"
                     @open-file="handleSearchFileOpen"
-                    @close="closeSearch" />
+                    @close="explorerView = 'files'" />
                 <BookmarksPanel
-                    v-else-if="showBookmarksPanel"
+                    v-else
                     :files="files"
                     :bookmarked-paths="bookmarkedFiles"
                     :selected-files="selectedFiles"
@@ -522,18 +493,18 @@ onBeforeUnmount(() => {
                     @content-changed="handleContentChanged" />
             </main>
             <AiPanel
-                v-if="showAiPanel"
+                v-if="openPanel === 'ai'"
                 :files="files"
                 :aria-label="t('app.ai_assistant_panel')"
-                @close="showAiPanel = false" />
+                @close="openPanel = null" />
             <ThemePicker
-                v-if="showThemePanel"
+                v-if="openPanel === 'theme'"
                 :aria-label="t('app.theme_picker')"
-                @close="showThemePanel = false" />
+                @close="openPanel = null" />
             <LanguagePicker
-                v-if="showLanguagePanel"
+                v-if="openPanel === 'language'"
                 :aria-label="t('app.language_picker')"
-                @close="showLanguagePanel = false" />
+                @close="openPanel = null" />
         </div>
 
         <NotificationCenter />

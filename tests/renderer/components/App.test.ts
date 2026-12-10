@@ -6,6 +6,7 @@ import App from '@/renderer/App.vue';
 import AudioRecorder from '@/renderer/components/AudioRecorder.vue';
 import FileExplorer from '@/renderer/components/FileExplorer.vue';
 import NoteEditor from '@/renderer/components/NoteEditor.vue';
+import SearchPanel from '@/renderer/components/SearchPanel.vue';
 import TabBar from '@/renderer/components/TabBar.vue';
 import { i18n } from '@/renderer/i18n';
 import type { FileInfo } from '@/schemas/vault';
@@ -267,7 +268,7 @@ describe('App', () => {
     });
 
     describe('panel toggles', () => {
-        it('toggleSearch flips showSearchPanel and hides bookmarks panel', async () => {
+        it('the search button toggles search and turns bookmarks off', async () => {
             mockCurrentFolder.value = '/vault';
             const wrapper = mountApp();
             const searchBtn = findToggle(wrapper, 'Search files');
@@ -286,7 +287,7 @@ describe('App', () => {
             wrapper.unmount();
         });
 
-        it('toggleBookmarks flips showBookmarksPanel', async () => {
+        it('the bookmarks button toggles bookmarks', async () => {
             mockCurrentFolder.value = '/vault';
             const wrapper = mountApp();
             const bookmarkBtn = findToggle(wrapper, 'View bookmarks');
@@ -300,7 +301,7 @@ describe('App', () => {
             wrapper.unmount();
         });
 
-        it('toggleAiPanel flips showAiPanel', async () => {
+        it('the AI button toggles the AI panel', async () => {
             mockCurrentFolder.value = '/vault';
             const wrapper = mountApp();
             const aiBtn = findToggle(wrapper, 'AI assistant');
@@ -546,8 +547,25 @@ describe('App', () => {
         });
     });
 
-    describe('toggleSearch / toggleBookmarks mutual exclusion', () => {
-        it('toggleBookmarks hides the search panel', async () => {
+    describe('opening a file from search', () => {
+        it('opens the file and returns to the file explorer', async () => {
+            const file = makeFile();
+            const wrapper = await mountWithVault();
+            await findToggle(wrapper, 'Search files')?.trigger('click');
+            expect(wrapper.findComponent(FileExplorer).exists()).toBe(false);
+
+            wrapper.findComponent(SearchPanel).vm.$emit('openFile', file);
+            await flushPromises();
+            expect(mockOpenFile).toHaveBeenCalledWith(file);
+            expect(mockOpenTab).toHaveBeenCalledWith(file);
+            expect(wrapper.findComponent(SearchPanel).exists()).toBe(false);
+            expect(wrapper.findComponent(FileExplorer).exists()).toBe(true);
+            wrapper.unmount();
+        });
+    });
+
+    describe('search and bookmarks exclude each other', () => {
+        it('opening bookmarks turns search off', async () => {
             mockCurrentFolder.value = '/vault';
             const wrapper = mountApp();
             const searchBtn = findToggle(wrapper, 'Search files');
@@ -563,8 +581,8 @@ describe('App', () => {
         });
     });
 
-    describe('toggleAiPanel / toggleThemePanel / toggleLanguagePanel mutual exclusion', () => {
-        it('toggleThemePanel hides AI and language panels', async () => {
+    describe('the AI, theme and language panels exclude each other', () => {
+        it('opening the theme panel closes the AI and language panels', async () => {
             mockCurrentFolder.value = '/vault';
             const wrapper = mountApp();
             const aiBtn = findToggle(wrapper, 'AI assistant');
