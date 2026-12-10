@@ -21,6 +21,7 @@ import NotificationCenter from '@/renderer/components/NotificationCenter.vue';
 import SearchPanel from '@/renderer/components/SearchPanel.vue';
 import TabBar from '@/renderer/components/TabBar.vue';
 import ThemePicker from '@/renderer/components/ThemePicker.vue';
+import WelcomeScreen from '@/renderer/components/WelcomeScreen.vue';
 import { useEditorTabs } from '@/renderer/composables/editor/useEditorTabs';
 import { useLanguage } from '@/renderer/composables/ui/useLanguage';
 import { useTheme } from '@/renderer/composables/ui/useTheme';
@@ -67,7 +68,7 @@ async function refreshFiles(): Promise<void> {
     editorTabs.syncTabFiles(vault.files.value);
 }
 
-async function selectFolder(): Promise<void> {
+async function selectFolderOnWelcome(): Promise<void> {
     const folderPath = await vault.openFolderDialog();
     if (folderPath !== null && folderPath !== '') {
         editorTabs.clearTabs();
@@ -341,24 +342,7 @@ onBeforeUnmount(() => {
         <div
             v-if="!currentFolder"
             class="welcome-screen hero">
-            <div class="welcome-content hero-content">
-                <div class="welcome-logo hero-brand">
-                    <img
-                        draggable="false"
-                        src="./assets/icons/icon.png"
-                        alt="Phylla logo"
-                        class="welcome-logo-icon hero-brand-icon" />
-                    <!-- eslint-disable-next-line @intlify/vue-i18n/no-raw-text -- brand name, not translated -->
-                    <span class="welcome-logo-text hero-brand-text">phylla.</span>
-                </div>
-
-                <button
-                    class="welcome-action btn-secondary"
-                    :aria-label="t('app.select_folder_description')"
-                    @click="selectFolder">
-                    {{ t('app.select_folder') }}
-                </button>
-            </div>
+            <WelcomeScreen @select-folder="selectFolderOnWelcome" />
         </div>
 
         <!-- Main app interface -->
@@ -611,27 +595,5 @@ onBeforeUnmount(() => {
 // What holds the bottom pill against the bottom of the rail.
 .menu-spacer {
     flex: 1;
-}
-
-// –– Welcome ––––––––––––––––––––
-
-// The hero's only control, so it is scaled up from `.btn-secondary` and filled
-// with the panel surface — an outline alone on an empty screen reads as disabled.
-.welcome-action {
-    padding: $space-3 $space-6;
-    background: $bg-primary;
-    color: $text1;
-    border-radius: $border-radius-lg;
-    font-weight: $font-weight-medium;
-    backdrop-filter: blur($backdrop-blur-sm);
-
-    &:hover {
-        background: $bg-hover;
-        transform: scale($scale-hover);
-    }
-
-    &:active {
-        transform: scale($scale-hover-sm);
-    }
 }
 </style>

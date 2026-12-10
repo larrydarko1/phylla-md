@@ -156,7 +156,8 @@ function makeFile(overrides: Partial<FileInfo> = {}): FileInfo {
 }
 
 function mountApp() {
-    return shallowMount(App, { global: { plugins: [i18n] } });
+    // The welcome screen renders for real, so tests click its button as a user would
+    return shallowMount(App, { global: { plugins: [i18n], stubs: { WelcomeScreen: false } } });
 }
 
 /** The app with a vault open, settled: the sidebar, explorer, tabs and editor are rendered. */
