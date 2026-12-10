@@ -3,22 +3,13 @@ import { ref, onMounted, onBeforeUnmount } from 'vue';
 import { useI18n } from 'vue-i18n';
 
 import AiPanel from '@/renderer/components/AiPanel.vue';
-import AudioRecorder from '@/renderer/components/AudioRecorder.vue';
 import BookmarksPanel from '@/renderer/components/BookmarksPanel.vue';
 import FileExplorer from '@/renderer/components/FileExplorer.vue';
-import IconDoorOpen from '@/renderer/components/icons/IconDoorOpen.vue';
-import IconFilePlus from '@/renderer/components/icons/IconFilePlus.vue';
-import IconFolderPlus from '@/renderer/components/icons/IconFolderPlus.vue';
-import IconLanguage from '@/renderer/components/icons/IconLanguage.vue';
-import IconLightbulb from '@/renderer/components/icons/IconLightbulb.vue';
-import IconPalette from '@/renderer/components/icons/IconPalette.vue';
-import IconPenTool from '@/renderer/components/icons/IconPenTool.vue';
-import IconSearch from '@/renderer/components/icons/IconSearch.vue';
-import IconStar from '@/renderer/components/icons/IconStar.vue';
 import LanguagePicker from '@/renderer/components/LanguagePicker.vue';
 import NoteEditor from '@/renderer/components/NoteEditor.vue';
 import NotificationCenter from '@/renderer/components/NotificationCenter.vue';
 import SearchPanel from '@/renderer/components/SearchPanel.vue';
+import SidebarRail from '@/renderer/components/SidebarRail.vue';
 import TabBar from '@/renderer/components/TabBar.vue';
 import ThemePicker from '@/renderer/components/ThemePicker.vue';
 import WelcomeScreen from '@/renderer/components/WelcomeScreen.vue';
@@ -28,10 +19,8 @@ import { useTheme } from '@/renderer/composables/ui/useTheme';
 import { useBookmarks } from '@/renderer/composables/vault/useBookmarks';
 import { useFileSelection } from '@/renderer/composables/vault/useFileSelection';
 import { useVault } from '@/renderer/composables/vault/useVault';
+import type { ExplorerView, SidePanel } from '@/renderer/types/panels';
 import type { FileInfo } from '@/schemas/vault';
-
-type ExplorerView = 'files' | 'search' | 'bookmarks';
-type SidePanel = 'ai' | 'theme' | 'language';
 
 const { t } = useI18n();
 
@@ -320,114 +309,17 @@ onBeforeUnmount(() => {
         <div
             v-else
             class="app-layout">
-            <div class="left-column stack">
-                <nav
-                    class="sidebar-menu stack"
-                    :aria-label="t('app.main_navigation')">
-                    <!-- Workspace pill -->
-                    <div class="menu-pill well stack">
-                        <button
-                            class="icon-btn icon-btn-lg icon-btn-toggle"
-                            :aria-label="t('app.change_folder')"
-                            @click="changeFolder">
-                            <IconDoorOpen
-                                width="14"
-                                height="14" />
-                        </button>
-                    </div>
-
-                    <!-- Create actions pill -->
-                    <div class="menu-pill well stack">
-                        <button
-                            class="icon-btn icon-btn-lg icon-btn-toggle"
-                            :aria-label="t('app.create_new_note')"
-                            @click="createNewFile">
-                            <IconFilePlus
-                                width="14"
-                                height="14" />
-                        </button>
-                        <button
-                            class="icon-btn icon-btn-lg icon-btn-toggle"
-                            :aria-label="t('app.create_new_folder')"
-                            @click="createNewFolder">
-                            <IconFolderPlus
-                                width="14"
-                                height="14" />
-                        </button>
-                    </div>
-
-                    <!-- Tools pill -->
-                    <div class="menu-pill well stack">
-                        <button
-                            class="icon-btn icon-btn-lg icon-btn-toggle"
-                            :class="{ active: explorerView === 'search' }"
-                            :aria-label="t('app.search_files')"
-                            :aria-pressed="explorerView === 'search'"
-                            @click="toggleExplorerView('search')">
-                            <IconSearch
-                                width="14"
-                                height="14" />
-                        </button>
-                        <button
-                            class="icon-btn icon-btn-lg icon-btn-toggle"
-                            :class="{ active: explorerView === 'bookmarks' }"
-                            :aria-label="t('app.view_bookmarks')"
-                            :aria-pressed="explorerView === 'bookmarks'"
-                            @click="toggleExplorerView('bookmarks')">
-                            <IconStar
-                                width="14"
-                                height="14" />
-                        </button>
-                        <button
-                            class="icon-btn icon-btn-lg icon-btn-toggle"
-                            :aria-label="t('app.create_new_drawing')"
-                            @click="createNewDrawing">
-                            <IconPenTool
-                                width="14"
-                                height="14" />
-                        </button>
-                        <AudioRecorder
-                            :current-folder="currentFolder"
-                            :aria-label="t('app.audio_recorder')"
-                            @recording-saved="handleRecordingSaved" />
-                    </div>
-
-                    <!-- Bottom pill: AI + Theme -->
-                    <div class="menu-spacer"></div>
-                    <div class="menu-pill well stack">
-                        <button
-                            class="icon-btn icon-btn-lg icon-btn-toggle"
-                            :class="{ active: openPanel === 'ai' }"
-                            :aria-label="t('app.ai_assistant')"
-                            :aria-pressed="openPanel === 'ai'"
-                            @click="togglePanel('ai')">
-                            <IconLightbulb
-                                width="14"
-                                height="14" />
-                        </button>
-                        <button
-                            class="icon-btn icon-btn-lg icon-btn-toggle"
-                            :class="{ active: openPanel === 'theme' }"
-                            :aria-label="t('app.theme_selector')"
-                            :aria-pressed="openPanel === 'theme'"
-                            @click="togglePanel('theme')">
-                            <IconPalette
-                                width="14"
-                                height="14" />
-                        </button>
-                        <button
-                            class="icon-btn icon-btn-lg icon-btn-toggle"
-                            :class="{ active: openPanel === 'language' }"
-                            :aria-label="t('app.language_selector')"
-                            :aria-pressed="openPanel === 'language'"
-                            @click="togglePanel('language')">
-                            <IconLanguage
-                                width="14"
-                                height="14" />
-                        </button>
-                    </div>
-                </nav>
-            </div>
+            <SidebarRail
+                :current-folder="currentFolder"
+                :explorer-view="explorerView"
+                :open-panel="openPanel"
+                @change-folder="changeFolder"
+                @create-new-file="createNewFile"
+                @create-new-folder="createNewFolder"
+                @create-new-drawing="createNewDrawing"
+                @recording-saved="handleRecordingSaved"
+                @toggle-explorer-view="toggleExplorerView"
+                @toggle-panel="togglePanel" />
             <aside
                 class="sidebar stack"
                 :aria-label="t('app.file_explorer_and_panels')">
@@ -526,10 +418,6 @@ onBeforeUnmount(() => {
     overflow: hidden;
 }
 
-.left-column {
-    flex-shrink: 0;
-}
-
 .main-content {
     overflow: hidden;
 }
@@ -538,33 +426,5 @@ onBeforeUnmount(() => {
     width: $size-26;
     border-right: $border-width-thin $text3;
     overflow: hidden;
-}
-
-// –– Rail ––––––––––––––––––––
-
-// The rail scrolls when its pills outgrow the window height, which is the only
-// reason it is a column in its own right rather than part of `.left-column`.
-.sidebar-menu {
-    flex: 1;
-    align-items: center;
-    gap: $space-2;
-    padding: $space-2 $space-1;
-    overflow-y: auto;
-}
-
-// A group of rail buttons that belong together, on a `.well` of its own — blurred, because the
-// rail's pills are the one place this surface floats over content.
-.menu-pill {
-    align-items: center;
-    gap: $space-0;
-    padding: $space-0;
-    border-color: color-mix(in srgb, $border-color 20%, transparent);
-    border-radius: $border-radius-xl;
-    backdrop-filter: blur($backdrop-blur-sm);
-}
-
-// What holds the bottom pill against the bottom of the rail.
-.menu-spacer {
-    flex: 1;
 }
 </style>
