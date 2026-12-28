@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- The left sidebar can be resized: drag its right edge, or focus the edge and press the left and right arrow keys.
+
+### Fixed
+
+- Resizing the AI panel works while a PDF is open. The panel used to stay put, then follow the pointer after you let go of the mouse button.
+- The note stays visible in a small window with the AI panel open. The side panels used to squeeze it down to nothing.
+- The search panel says what you can search for before you type. It used to say "Clear search".
+
 ## [4.0.2] - 2026-12-08
 
 ### Fixed

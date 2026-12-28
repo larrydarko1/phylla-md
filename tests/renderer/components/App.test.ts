@@ -10,6 +10,7 @@ import SearchPanel from '@/renderer/components/SearchPanel.vue';
 import TabBar from '@/renderer/components/TabBar.vue';
 import { i18n } from '@/renderer/i18n';
 import type { FileInfo } from '@/schemas/vault';
+import { startPointerDrag } from '@test-utils';
 
 const mockCurrentFolder = ref<string | null>(null);
 const mockFiles = ref<FileInfo[]>([]);
@@ -157,8 +158,10 @@ function makeFile(overrides: Partial<FileInfo> = {}): FileInfo {
 }
 
 function mountApp() {
-    // The welcome screen and the rail render for real, so tests click their buttons as a user would
-    return shallowMount(App, { global: { plugins: [i18n], stubs: { SidebarRail: false, WelcomeScreen: false } } });
+    // These render for real, so tests click and drag them as a user would
+    return shallowMount(App, {
+        global: { plugins: [i18n], stubs: { ResizeHandle: false, SidebarRail: false, WelcomeScreen: false } },
+    });
 }
 
 /** The app with a vault open, settled: the sidebar, explorer, tabs and editor are rendered. */
@@ -264,6 +267,42 @@ describe('App', () => {
             const wrapper = mountApp();
             wrapper.unmount();
             expect(mockCloseVault).toHaveBeenCalled();
+        });
+    });
+
+    describe('sidebar width', () => {
+        it('starts at 260px and follows a drag of its right edge', async () => {
+            const wrapper = await mountWithVault();
+            const sidebar = wrapper.find('.sidebar');
+            expect(sidebar.attributes('style')).toContain('width: 260px');
+
+            const drag = startPointerDrag(wrapper.find('.sidebar-resize-handle').element, 300);
+            await drag.moveTo(380);
+            expect(sidebar.attributes('style')).toContain('width: 340px');
+            wrapper.unmount();
+        });
+
+        it.each([
+            { edge: 'narrowest', x: -1000, width: '200px' },
+            { edge: 'widest', x: 5000, width: '480px' },
+        ])('stops at the $edge width ($width)', async ({ x, width }) => {
+            const wrapper = await mountWithVault();
+            const drag = startPointerDrag(wrapper.find('.sidebar-resize-handle').element, 300);
+            await drag.moveTo(x);
+            expect(wrapper.find('.sidebar').attributes('style')).toContain(`width: ${width}`);
+            wrapper.unmount();
+        });
+
+        it('keeps its width when the sidebar switches from files to search', async () => {
+            const wrapper = await mountWithVault();
+            const drag = startPointerDrag(wrapper.find('.sidebar-resize-handle').element, 300);
+            await drag.moveTo(350);
+            drag.release();
+
+            await findToggle(wrapper, 'Search files')?.trigger('click');
+            expect(wrapper.findComponent(SearchPanel).exists()).toBe(true);
+            expect(wrapper.find('.sidebar').attributes('style')).toContain('width: 310px');
+            wrapper.unmount();
         });
     });
 

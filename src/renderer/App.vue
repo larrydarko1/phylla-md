@@ -8,6 +8,7 @@ import FileExplorer from '@/renderer/components/FileExplorer.vue';
 import LanguagePicker from '@/renderer/components/LanguagePicker.vue';
 import NoteEditor from '@/renderer/components/NoteEditor.vue';
 import NotificationCenter from '@/renderer/components/NotificationCenter.vue';
+import ResizeHandle from '@/renderer/components/ResizeHandle.vue';
 import SearchPanel from '@/renderer/components/SearchPanel.vue';
 import SidebarRail from '@/renderer/components/SidebarRail.vue';
 import TabBar from '@/renderer/components/TabBar.vue';
@@ -21,6 +22,9 @@ import { useFileSelection } from '@/renderer/composables/vault/useFileSelection'
 import { useVault } from '@/renderer/composables/vault/useVault';
 import type { ExplorerView, SidePanel } from '@/renderer/types/panels';
 import type { FileInfo } from '@/schemas/vault';
+
+const SIDEBAR_MIN_WIDTH = 200;
+const SIDEBAR_MAX_WIDTH = 480;
 
 const { t } = useI18n();
 
@@ -39,6 +43,7 @@ const renamingFolder = ref<string | null>(null);
 // One value each, so opening a view or panel closes the others by construction
 const explorerView = ref<ExplorerView>('files');
 const openPanel = ref<SidePanel | null>(null);
+const sidebarWidth = ref(260);
 
 function handleExternalLinkClick(e: MouseEvent): void {
     const closest = e.target instanceof Element ? e.target.closest('a') : null;
@@ -322,6 +327,7 @@ onBeforeUnmount(() => {
                 @toggle-panel="togglePanel" />
             <aside
                 class="sidebar stack"
+                :style="{ width: sidebarWidth + 'px' }"
                 :aria-label="t('app.file_explorer_and_panels')">
                 <FileExplorer
                     v-if="explorerView === 'files'"
@@ -367,6 +373,14 @@ onBeforeUnmount(() => {
                     @open-file="handleSearchFileOpen"
                     @remove-bookmark="removeBookmark" />
             </aside>
+            <!-- Over the editor's edge, not the sidebar's, where it would cover the file tree's scrollbar -->
+            <ResizeHandle
+                v-model="sidebarWidth"
+                class="sidebar-resize-handle"
+                edge="right"
+                :min="SIDEBAR_MIN_WIDTH"
+                :max="SIDEBAR_MAX_WIDTH"
+                :aria-label="t('app.resize_sidebar')" />
             <main
                 class="main-content stack fill"
                 :aria-label="t('app.editor')">
@@ -419,12 +433,18 @@ onBeforeUnmount(() => {
 }
 
 .main-content {
+    min-width: $size-24;
     overflow: hidden;
 }
 
 .sidebar {
-    width: $size-26;
     border-right: $border-width-thin $text3;
     overflow: hidden;
+}
+
+.sidebar-resize-handle {
+    position: relative;
+    flex-shrink: 0;
+    margin-right: -$size-2;
 }
 </style>

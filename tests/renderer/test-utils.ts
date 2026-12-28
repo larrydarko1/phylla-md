@@ -1,5 +1,6 @@
 import { mount } from '@vue/test-utils';
 import { vi } from 'vitest';
+import { nextTick } from 'vue';
 
 import type { Canvas2D } from '@/renderer/composables/drawing/canvas2d';
 
@@ -117,6 +118,39 @@ export function createDragEvent(
     init: MouseEventInit = {},
 ): DragEvent {
     return Object.assign(new MouseEvent(type, { bubbles: true, cancelable: true, ...init }), { dataTransfer });
+}
+
+/**
+ * Press the primary button on `element` at `clientX`, then drag it with the returned functions. jsdom has no
+ * pointer capture, so this does the browser's part: the element hears every move until it loses the capture.
+ */
+export function startPointerDrag(
+    element: Element,
+    clientX: number,
+    init: PointerEventInit = {},
+): {
+    setPointerCapture: ReturnType<typeof vi.fn<(pointerId: number) => void>>;
+    moveTo: (x: number) => Promise<void>;
+    release: () => void;
+} {
+    const setPointerCapture = vi.fn<(pointerId: number) => void>();
+    Object.assign(element, { setPointerCapture });
+
+    const fire = (type: string, x: number): void => {
+        element.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerId: 1, clientX: x, ...init }));
+    };
+    fire('pointerdown', clientX);
+
+    return {
+        setPointerCapture,
+        moveTo: (x) => {
+            fire('pointermove', x);
+            return nextTick();
+        },
+        release: () => {
+            fire('lostpointercapture', clientX);
+        },
+    };
 }
 
 /** `value`, checked to be a `type`: a wrong one fails the test here rather than on a later property read. */
