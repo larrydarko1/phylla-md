@@ -158,7 +158,7 @@ const { t } = useI18n();
     flex: 1;
     align-items: center;
     gap: $space-2;
-    padding: $space-2 $space-1;
+    padding: $space-2;
     overflow-y: auto;
 }
 
