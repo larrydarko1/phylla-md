@@ -10,10 +10,6 @@ import AiPanel from '@/renderer/components/AiPanel.vue';
 import { i18n } from '@/renderer/i18n';
 import type { FileInfo } from '@/schemas/vault';
 
-vi.mock('@/renderer/composables/useThrottle', () => ({
-    useThrottleFn: (fn: (...a: unknown[]) => unknown) => Object.assign(fn, { cancel: vi.fn() }),
-}));
-
 const mockStatus = ref({
     isModelLoaded: false,
     isGenerating: false,
@@ -159,7 +155,7 @@ function listedMessages(wrapper: ReturnType<typeof mountPanel>) {
 function mountPanel(props = defaultProps) {
     return shallowMount(AiPanel, {
         props,
-        global: { plugins: [i18n] },
+        global: { plugins: [i18n], stubs: { ResizeHandle: false } },
     });
 }
 
@@ -394,8 +390,8 @@ describe('v-if panel rendering', () => {
     });
 });
 
-describe('decreaseWidth / increaseWidth', () => {
-    it('decreaseWidth reduces panelWidth by 50 (keyboard ArrowLeft on handle)', async () => {
+describe('resizing with the keyboard', () => {
+    it('ArrowLeft on the handle stops at the narrowest width (340)', async () => {
         const wrapper = mountPanel();
         const handle = wrapper.find('.ai-panel-resize-handle');
         await handle.trigger('keydown.left');
@@ -403,7 +399,7 @@ describe('decreaseWidth / increaseWidth', () => {
         wrapper.unmount();
     });
 
-    it('increaseWidth increases panelWidth by 50 (keyboard ArrowRight on handle)', async () => {
+    it('ArrowRight on the handle widens the panel by 50', async () => {
         const wrapper = mountPanel();
         const handle = wrapper.find('.ai-panel-resize-handle');
         await handle.trigger('keydown.right');
@@ -411,18 +407,11 @@ describe('decreaseWidth / increaseWidth', () => {
         wrapper.unmount();
     });
 
-    it('increaseWidth clamps to maxWidth (600)', async () => {
+    it('ArrowRight stops at the widest width (600)', async () => {
         const wrapper = mountPanel();
         const handle = wrapper.find('.ai-panel-resize-handle');
         for (let i = 0; i < 20; i++) await handle.trigger('keydown.right');
         expect(wrapper.find('.ai-panel').attributes('style')).toContain('width: 600px');
         wrapper.unmount();
-    });
-});
-
-describe('onBeforeUnmount', () => {
-    it('sets isResizing to false on unmount', () => {
-        const wrapper = mountPanel();
-        expect(() => wrapper.unmount()).not.toThrow();
     });
 });

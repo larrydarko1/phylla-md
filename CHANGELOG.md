@@ -11,6 +11,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The release schedule in the README says what happens when a quarter has nothing new: there is no release, rather than one with nothing in it.
 
+### Added
+
+- The left sidebar can be resized: drag its right edge, or focus the edge and press the left and right arrow keys.
+
+### Fixed
+
+- Resizing the AI panel works while a PDF is open. The panel used to stay put, then follow the pointer after you let go of the mouse button.
+- The note stays visible in a small window with the AI panel open. The side panels used to squeeze it down to nothing.
+- The search panel says what you can search for before you type. It used to say "Clear search".
+
+## [4.0.2] - 2026-12-08
+
+### Fixed
+
+- Dictation now starts in the Linux packages. The image library that its speech model loads was packed inside the app where Linux could not load it, so every recording failed. The release build now stops with an error if that library is ever packed there again.
+
 ## [4.0.1] - 2026-12-08
 
 ### Added
@@ -427,7 +443,8 @@ commit, so these releases are written as one, and each line names the version it
 
 - `.rtf` support (1.0.3).
 
-[Unreleased]: https://github.com/larrydarko1/phylla-md/compare/v4.0.1...HEAD
+[Unreleased]: https://github.com/larrydarko1/phylla-md/compare/v4.0.2...HEAD
+[4.0.2]: https://github.com/larrydarko1/phylla-md/compare/v4.0.1...v4.0.2
 [4.0.1]: https://github.com/larrydarko1/phylla-md/compare/v4.0.0...v4.0.1
 [4.0.0]: https://github.com/larrydarko1/phylla-md/compare/v3.1.0...v4.0.0
 [3.1.0]: https://github.com/larrydarko1/phylla-md/compare/v3.0.1...v3.1.0

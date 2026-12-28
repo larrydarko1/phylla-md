@@ -195,8 +195,8 @@ onMounted(() => {
                 v-if="!searchQuery"
                 class="search-empty-state empty-state"
                 role="status"
-                :aria-label="t('search.clear_search')">
-                <p>{{ t('search.clear_search') }}</p>
+                :aria-label="t('search.search_placeholder')">
+                <p>{{ t('search.search_placeholder') }}</p>
             </div>
             <div
                 v-else-if="searchResults.length === 0"
@@ -273,7 +273,9 @@ onMounted(() => {
 // `.field-bare` minus its inset: the well is already padded.
 .search-input {
     flex: 1;
+    min-width: 0;
     padding: 0;
+    text-overflow: ellipsis;
 }
 
 /* ––– Search Results ––– */
