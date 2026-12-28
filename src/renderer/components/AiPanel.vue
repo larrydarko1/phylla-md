@@ -1,16 +1,16 @@
 <script setup lang="ts">
-import { ref, computed, watch, onMounted, onBeforeUnmount, useTemplateRef } from 'vue';
+import { ref, computed, watch, onMounted, useTemplateRef } from 'vue';
 import { useI18n } from 'vue-i18n';
 
 import AiHistoryPanel from '@/renderer/components/ai/AiHistoryPanel.vue';
 import AiInputArea from '@/renderer/components/ai/AiInputArea.vue';
 import AiMessageList from '@/renderer/components/ai/AiMessageList.vue';
 import AiModelBar from '@/renderer/components/ai/AiModelBar.vue';
+import ResizeHandle from '@/renderer/components/ResizeHandle.vue';
 import { useAIChat } from '@/renderer/composables/ai/useAIChat';
 import { MAX_CONTEXT_FILES } from '@/renderer/composables/ai/useAIChat';
 import { useAIModel } from '@/renderer/composables/ai/useAIModel';
 import { useConversationHistory } from '@/renderer/composables/ai/useConversationHistory';
-import { useThrottleFn } from '@/renderer/composables/useThrottle';
 import { formatIpcError } from '@/renderer/utils/ipcError';
 import type { ChatMessage } from '@/schemas/chat';
 import type { FileInfo } from '@/schemas/vault';
@@ -27,8 +27,8 @@ defineEmits<{
     close: [];
 }>();
 
-const minWidth = 340;
-const maxWidth = 600;
+const MIN_WIDTH = 340;
+const MAX_WIDTH = 600;
 
 const { t } = useI18n();
 
@@ -110,9 +110,7 @@ const {
     scrollToBottom,
 } = chat;
 
-const panelWidth = ref(340);
-
-const isResizing = ref(false);
+const panelWidth = ref(MIN_WIDTH);
 
 // Files selectable as additional context: text/markdown files not already attached
 const availableContextFiles = computed(() =>
@@ -182,35 +180,6 @@ async function loadPreviousModel(): Promise<void> {
     }
 }
 
-function startResize(e: MouseEvent): void {
-    isResizing.value = true;
-    const startX = e.clientX;
-    const startWidth = panelWidth.value;
-
-    const onMouseMove = useThrottleFn((moveEvent: MouseEvent) => {
-        const delta = startX - moveEvent.clientX;
-        panelWidth.value = Math.min(maxWidth, Math.max(minWidth, startWidth + delta));
-    }, 16);
-
-    function onMouseUp(): void {
-        isResizing.value = false;
-        window.removeEventListener('mousemove', onMouseMove);
-        window.removeEventListener('mouseup', onMouseUp);
-        onMouseMove.cancel();
-    }
-
-    window.addEventListener('mousemove', onMouseMove);
-    window.addEventListener('mouseup', onMouseUp);
-}
-
-function decreaseWidth(): void {
-    panelWidth.value = Math.max(minWidth, panelWidth.value - 50);
-}
-
-function increaseWidth(): void {
-    panelWidth.value = Math.min(maxWidth, panelWidth.value + 50);
-}
-
 watch([messageList, inputArea], syncChildElements);
 
 onMounted(async () => {
@@ -220,10 +189,6 @@ onMounted(async () => {
     await refreshConversationList();
     if (status.value.isModelLoaded && inputField.value !== null) inputField.value.focus();
 });
-
-onBeforeUnmount(() => {
-    isResizing.value = false;
-});
 </script>
 
 <template>
@@ -231,18 +196,13 @@ onBeforeUnmount(() => {
         class="ai-panel"
         :style="{ width: panelWidth + 'px' }"
         :aria-label="t('ai.assistant_panel')">
-        <div
+        <ResizeHandle
+            v-model="panelWidth"
             class="ai-panel-resize-handle"
-            role="slider"
-            aria-orientation="vertical"
-            :aria-label="t('ai.resize_panel')"
-            :aria-valuenow="panelWidth"
-            aria-valuemin="340"
-            aria-valuemax="600"
-            tabindex="0"
-            @mousedown.prevent="startResize"
-            @keydown.left="decreaseWidth"
-            @keydown.right="increaseWidth" />
+            edge="left"
+            :min="MIN_WIDTH"
+            :max="MAX_WIDTH"
+            :aria-label="t('ai.resize_panel')" />
 
         <AiModelBar
             :status="status"
@@ -337,7 +297,7 @@ onBeforeUnmount(() => {
     background: $base1;
     border-left: $border-width-thin $text3;
     position: relative;
-    flex-shrink: 0;
+    min-width: $size-28;
 }
 
 .ai-panel-resize-handle {
@@ -345,15 +305,5 @@ onBeforeUnmount(() => {
     left: 0;
     top: 0;
     bottom: 0;
-    width: $size-2;
-    cursor: col-resize;
-    z-index: $z-raised;
-    transition: background $transition-fast;
-
-    &:hover,
-    &:active {
-        background: $accent-color;
-        opacity: $opacity-mid-low;
-    }
 }
 </style>

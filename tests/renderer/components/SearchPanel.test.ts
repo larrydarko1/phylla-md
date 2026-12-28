@@ -55,6 +55,7 @@ describe('SearchPanel', () => {
             props: { files, selectedFiles: [], activeFile: null },
         });
         expect(wrapper.findAll('.search-result-item')).toHaveLength(0);
+        expect(wrapper.find('.search-empty-state').text()).toBe('Search files by name or path...');
         wrapper.unmount();
     });
 

@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 
 import AiPanel from '@/renderer/components/AiPanel.vue';
-import { mountWithI18n } from '@test-utils';
+import { mountWithI18n, startPointerDrag } from '@test-utils';
 
 const mockElectronAPI = {
     aiListModels: vi.fn().mockResolvedValue({ success: true, models: [] }),
@@ -103,18 +103,13 @@ describe('AiPanel – resize feature', () => {
     });
 
     describe('resize interaction', () => {
-        function fireMousedown(el: Element, clientX: number) {
-            el.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true, clientX }));
-        }
-
         it('increases panel width when dragging left (delta > 0)', async () => {
             const wrapper = mountWithI18n(AiPanel, { props: defaultProps, attachTo: document.body });
 
             const handle = wrapper.find('.ai-panel-resize-handle').element;
-            fireMousedown(handle, 500);
+            const drag = startPointerDrag(handle, 500);
 
-            window.dispatchEvent(new MouseEvent('mousemove', { clientX: 450 })); // delta = 50
-            await wrapper.vm.$nextTick();
+            await drag.moveTo(450); // delta = 50
 
             expect(wrapper.find('.ai-panel').attributes('style')).toContain('width: 390px'); // 340 + 50
 
@@ -125,10 +120,9 @@ describe('AiPanel – resize feature', () => {
             const wrapper = mountWithI18n(AiPanel, { props: defaultProps, attachTo: document.body });
 
             const handle = wrapper.find('.ai-panel-resize-handle').element;
-            fireMousedown(handle, 500);
+            const drag = startPointerDrag(handle, 500);
 
-            window.dispatchEvent(new MouseEvent('mousemove', { clientX: 550 })); // delta = -50 → clamped to 340
-            await wrapper.vm.$nextTick();
+            await drag.moveTo(550); // delta = -50 → clamped to 340
 
             expect(wrapper.find('.ai-panel').attributes('style')).toContain('width: 340px');
 
@@ -139,10 +133,9 @@ describe('AiPanel – resize feature', () => {
             const wrapper = mountWithI18n(AiPanel, { props: defaultProps, attachTo: document.body });
 
             const handle = wrapper.find('.ai-panel-resize-handle').element;
-            fireMousedown(handle, 500);
+            const drag = startPointerDrag(handle, 500);
 
-            window.dispatchEvent(new MouseEvent('mousemove', { clientX: 1000 })); // huge rightward drag
-            await wrapper.vm.$nextTick();
+            await drag.moveTo(1000); // huge rightward drag
 
             expect(wrapper.find('.ai-panel').attributes('style')).toContain('width: 340px');
 
@@ -153,32 +146,28 @@ describe('AiPanel – resize feature', () => {
             const wrapper = mountWithI18n(AiPanel, { props: defaultProps, attachTo: document.body });
 
             const handle = wrapper.find('.ai-panel-resize-handle').element;
-            fireMousedown(handle, 500);
+            const drag = startPointerDrag(handle, 500);
 
-            window.dispatchEvent(new MouseEvent('mousemove', { clientX: 0 })); // huge leftward drag
-            await wrapper.vm.$nextTick();
+            await drag.moveTo(0); // huge leftward drag
 
             expect(wrapper.find('.ai-panel').attributes('style')).toContain('width: 600px');
 
             wrapper.unmount();
         });
 
-        it('stops resizing after mouseup', async () => {
+        it('stops resizing after the button is released', async () => {
             const wrapper = mountWithI18n(AiPanel, { props: defaultProps, attachTo: document.body });
 
             const handle = wrapper.find('.ai-panel-resize-handle').element;
-            fireMousedown(handle, 500);
+            const drag = startPointerDrag(handle, 500);
 
-            window.dispatchEvent(new MouseEvent('mousemove', { clientX: 400 }));
-            await wrapper.vm.$nextTick();
+            await drag.moveTo(400);
 
-            window.dispatchEvent(new MouseEvent('mouseup'));
-            await wrapper.vm.$nextTick();
+            drag.release();
 
             const widthAfterRelease = wrapper.find('.ai-panel').attributes('style');
 
-            window.dispatchEvent(new MouseEvent('mousemove', { clientX: 200 }));
-            await wrapper.vm.$nextTick();
+            await drag.moveTo(200);
 
             expect(wrapper.find('.ai-panel').attributes('style')).toBe(widthAfterRelease);
 
@@ -189,10 +178,9 @@ describe('AiPanel – resize feature', () => {
             const wrapper = mountWithI18n(AiPanel, { props: defaultProps, attachTo: document.body });
 
             const handle = wrapper.find('.ai-panel-resize-handle').element;
-            fireMousedown(handle, 600);
+            const drag = startPointerDrag(handle, 600);
 
-            window.dispatchEvent(new MouseEvent('mousemove', { clientX: 550 })); // delta = 50
-            await wrapper.vm.$nextTick();
+            await drag.moveTo(550); // delta = 50
 
             const style = wrapper.find('.ai-panel').attributes('style') ?? '';
             const match = /width:\s*(\d+)px/.exec(style);

@@ -3,31 +3,28 @@ import { ref, onMounted, onBeforeUnmount } from 'vue';
 import { useI18n } from 'vue-i18n';
 
 import AiPanel from '@/renderer/components/AiPanel.vue';
-import AudioRecorder from '@/renderer/components/AudioRecorder.vue';
 import BookmarksPanel from '@/renderer/components/BookmarksPanel.vue';
 import FileExplorer from '@/renderer/components/FileExplorer.vue';
-import IconDoorOpen from '@/renderer/components/icons/IconDoorOpen.vue';
-import IconFilePlus from '@/renderer/components/icons/IconFilePlus.vue';
-import IconFolderPlus from '@/renderer/components/icons/IconFolderPlus.vue';
-import IconLanguage from '@/renderer/components/icons/IconLanguage.vue';
-import IconLightbulb from '@/renderer/components/icons/IconLightbulb.vue';
-import IconPalette from '@/renderer/components/icons/IconPalette.vue';
-import IconPenTool from '@/renderer/components/icons/IconPenTool.vue';
-import IconSearch from '@/renderer/components/icons/IconSearch.vue';
-import IconStar from '@/renderer/components/icons/IconStar.vue';
 import LanguagePicker from '@/renderer/components/LanguagePicker.vue';
 import NoteEditor from '@/renderer/components/NoteEditor.vue';
 import NotificationCenter from '@/renderer/components/NotificationCenter.vue';
+import ResizeHandle from '@/renderer/components/ResizeHandle.vue';
 import SearchPanel from '@/renderer/components/SearchPanel.vue';
+import SidebarRail from '@/renderer/components/SidebarRail.vue';
 import TabBar from '@/renderer/components/TabBar.vue';
 import ThemePicker from '@/renderer/components/ThemePicker.vue';
+import WelcomeScreen from '@/renderer/components/WelcomeScreen.vue';
 import { useEditorTabs } from '@/renderer/composables/editor/useEditorTabs';
 import { useLanguage } from '@/renderer/composables/ui/useLanguage';
 import { useTheme } from '@/renderer/composables/ui/useTheme';
 import { useBookmarks } from '@/renderer/composables/vault/useBookmarks';
 import { useFileSelection } from '@/renderer/composables/vault/useFileSelection';
 import { useVault } from '@/renderer/composables/vault/useVault';
+import type { ExplorerView, SidePanel } from '@/renderer/types/panels';
 import type { FileInfo } from '@/schemas/vault';
+
+const SIDEBAR_MIN_WIDTH = 200;
+const SIDEBAR_MAX_WIDTH = 480;
 
 const { t } = useI18n();
 
@@ -43,11 +40,10 @@ const activeFile = editorTabs.activeFile;
 const { bookmarkedFiles, toggleBookmark, removeBookmark, relocateBookmark } = bookmarks;
 const renamingFile = ref<FileInfo | null>(null);
 const renamingFolder = ref<string | null>(null);
-const showSearchPanel = ref(false);
-const showBookmarksPanel = ref(false);
-const showAiPanel = ref(false);
-const showThemePanel = ref(false);
-const showLanguagePanel = ref(false);
+// One value each, so opening a view or panel closes the others by construction
+const explorerView = ref<ExplorerView>('files');
+const openPanel = ref<SidePanel | null>(null);
+const sidebarWidth = ref(260);
 
 function handleExternalLinkClick(e: MouseEvent): void {
     const closest = e.target instanceof Element ? e.target.closest('a') : null;
@@ -67,7 +63,7 @@ async function refreshFiles(): Promise<void> {
     editorTabs.syncTabFiles(vault.files.value);
 }
 
-async function selectFolder(): Promise<void> {
+async function selectFolderOnWelcome(): Promise<void> {
     const folderPath = await vault.openFolderDialog();
     if (folderPath !== null && folderPath !== '') {
         editorTabs.clearTabs();
@@ -260,15 +256,6 @@ function relocateFolderBookmarks(oldRelativePath: string, newRelativePath: strin
     relocateBookmark(`${vaultRoot}/${oldRelativePath}`, `${vaultRoot}/${newRelativePath}`);
 }
 
-function toggleSearch(): void {
-    showSearchPanel.value = !showSearchPanel.value;
-    if (showSearchPanel.value) showBookmarksPanel.value = false;
-}
-
-function closeSearch(): void {
-    showSearchPanel.value = false;
-}
-
 function handleSearchFileSelect(file: FileInfo, event?: MouseEvent | KeyboardEvent): void {
     selection.selectFile(file, event instanceof MouseEvent ? { event } : {});
     editorTabs.openTab(file);
@@ -277,7 +264,7 @@ function handleSearchFileSelect(file: FileInfo, event?: MouseEvent | KeyboardEve
 function handleSearchFileOpen(file: FileInfo): void {
     selection.openFile(file);
     editorTabs.openTab(file);
-    showSearchPanel.value = false;
+    explorerView.value = 'files';
 }
 
 function handleTabSwitch(index: number): void {
@@ -286,33 +273,12 @@ function handleTabSwitch(index: number): void {
     if (file !== null) selection.openFile(file);
 }
 
-function toggleBookmarks(): void {
-    showBookmarksPanel.value = !showBookmarksPanel.value;
-    if (showBookmarksPanel.value) showSearchPanel.value = false;
+function toggleExplorerView(view: ExplorerView): void {
+    explorerView.value = explorerView.value === view ? 'files' : view;
 }
 
-function toggleAiPanel(): void {
-    showAiPanel.value = !showAiPanel.value;
-    if (showAiPanel.value) {
-        showThemePanel.value = false;
-        showLanguagePanel.value = false;
-    }
-}
-
-function toggleThemePanel(): void {
-    showThemePanel.value = !showThemePanel.value;
-    if (showThemePanel.value) {
-        showAiPanel.value = false;
-        showLanguagePanel.value = false;
-    }
-}
-
-function toggleLanguagePanel(): void {
-    showLanguagePanel.value = !showLanguagePanel.value;
-    if (showLanguagePanel.value) {
-        showAiPanel.value = false;
-        showThemePanel.value = false;
-    }
+function togglePanel(panel: SidePanel): void {
+    openPanel.value = openPanel.value === panel ? null : panel;
 }
 
 onMounted(() => {
@@ -341,143 +307,30 @@ onBeforeUnmount(() => {
         <div
             v-if="!currentFolder"
             class="welcome-screen hero">
-            <div class="welcome-content hero-content">
-                <div class="welcome-logo hero-brand">
-                    <img
-                        draggable="false"
-                        src="./assets/icons/icon.png"
-                        alt="Phylla logo"
-                        class="welcome-logo-icon hero-brand-icon" />
-                    <!-- eslint-disable-next-line @intlify/vue-i18n/no-raw-text -- brand name, not translated -->
-                    <span class="welcome-logo-text hero-brand-text">phylla.</span>
-                </div>
-
-                <button
-                    class="welcome-action btn-secondary"
-                    :aria-label="t('app.select_folder_description')"
-                    @click="selectFolder">
-                    {{ t('app.select_folder') }}
-                </button>
-            </div>
+            <WelcomeScreen @select-folder="selectFolderOnWelcome" />
         </div>
 
         <!-- Main app interface -->
         <div
             v-else
             class="app-layout">
-            <div class="left-column stack">
-                <nav
-                    class="sidebar-menu stack"
-                    :aria-label="t('app.main_navigation')">
-                    <!-- Workspace pill -->
-                    <div class="menu-pill well stack">
-                        <button
-                            class="icon-btn icon-btn-lg icon-btn-toggle"
-                            :aria-label="t('app.change_folder')"
-                            @click="changeFolder">
-                            <IconDoorOpen
-                                width="14"
-                                height="14" />
-                        </button>
-                    </div>
-
-                    <!-- Create actions pill -->
-                    <div class="menu-pill well stack">
-                        <button
-                            class="icon-btn icon-btn-lg icon-btn-toggle"
-                            :aria-label="t('app.create_new_note')"
-                            @click="createNewFile">
-                            <IconFilePlus
-                                width="14"
-                                height="14" />
-                        </button>
-                        <button
-                            class="icon-btn icon-btn-lg icon-btn-toggle"
-                            :aria-label="t('app.create_new_folder')"
-                            @click="createNewFolder">
-                            <IconFolderPlus
-                                width="14"
-                                height="14" />
-                        </button>
-                    </div>
-
-                    <!-- Tools pill -->
-                    <div class="menu-pill well stack">
-                        <button
-                            class="icon-btn icon-btn-lg icon-btn-toggle"
-                            :class="{ active: showSearchPanel }"
-                            :aria-label="t('app.search_files')"
-                            :aria-pressed="showSearchPanel"
-                            @click="toggleSearch">
-                            <IconSearch
-                                width="14"
-                                height="14" />
-                        </button>
-                        <button
-                            class="icon-btn icon-btn-lg icon-btn-toggle"
-                            :class="{ active: showBookmarksPanel }"
-                            :aria-label="t('app.view_bookmarks')"
-                            :aria-pressed="showBookmarksPanel"
-                            @click="toggleBookmarks">
-                            <IconStar
-                                width="14"
-                                height="14" />
-                        </button>
-                        <button
-                            class="icon-btn icon-btn-lg icon-btn-toggle"
-                            :aria-label="t('app.create_new_drawing')"
-                            @click="createNewDrawing">
-                            <IconPenTool
-                                width="14"
-                                height="14" />
-                        </button>
-                        <AudioRecorder
-                            :current-folder="currentFolder"
-                            :aria-label="t('app.audio_recorder')"
-                            @recording-saved="handleRecordingSaved" />
-                    </div>
-
-                    <!-- Bottom pill: AI + Theme -->
-                    <div class="menu-spacer"></div>
-                    <div class="menu-pill well stack">
-                        <button
-                            class="icon-btn icon-btn-lg icon-btn-toggle"
-                            :class="{ active: showAiPanel }"
-                            :aria-label="t('app.ai_assistant')"
-                            :aria-pressed="showAiPanel"
-                            @click="toggleAiPanel">
-                            <IconLightbulb
-                                width="14"
-                                height="14" />
-                        </button>
-                        <button
-                            class="icon-btn icon-btn-lg icon-btn-toggle"
-                            :class="{ active: showThemePanel }"
-                            :aria-label="t('app.theme_selector')"
-                            :aria-pressed="showThemePanel"
-                            @click="toggleThemePanel">
-                            <IconPalette
-                                width="14"
-                                height="14" />
-                        </button>
-                        <button
-                            class="icon-btn icon-btn-lg icon-btn-toggle"
-                            :class="{ active: showLanguagePanel }"
-                            :aria-label="t('app.language_selector')"
-                            :aria-pressed="showLanguagePanel"
-                            @click="toggleLanguagePanel">
-                            <IconLanguage
-                                width="14"
-                                height="14" />
-                        </button>
-                    </div>
-                </nav>
-            </div>
+            <SidebarRail
+                :current-folder="currentFolder"
+                :explorer-view="explorerView"
+                :open-panel="openPanel"
+                @change-folder="changeFolder"
+                @create-new-file="createNewFile"
+                @create-new-folder="createNewFolder"
+                @create-new-drawing="createNewDrawing"
+                @recording-saved="handleRecordingSaved"
+                @toggle-explorer-view="toggleExplorerView"
+                @toggle-panel="togglePanel" />
             <aside
                 class="sidebar stack"
+                :style="{ width: sidebarWidth + 'px' }"
                 :aria-label="t('app.file_explorer_and_panels')">
                 <FileExplorer
-                    v-if="!showSearchPanel && !showBookmarksPanel"
+                    v-if="explorerView === 'files'"
                     :aria-label="t('app.file_explorer')"
                     :files="files"
                     :folders="folders"
@@ -501,16 +354,16 @@ onBeforeUnmount(() => {
                     @move-folder="handleFolderMove"
                     @toggle-bookmark="toggleBookmark" />
                 <SearchPanel
-                    v-else-if="showSearchPanel"
+                    v-else-if="explorerView === 'search'"
                     :files="files"
                     :selected-files="selectedFiles"
                     :active-file="activeFile"
                     :aria-label="t('app.search_results')"
                     @select-file="handleSearchFileSelect"
                     @open-file="handleSearchFileOpen"
-                    @close="closeSearch" />
+                    @close="explorerView = 'files'" />
                 <BookmarksPanel
-                    v-else-if="showBookmarksPanel"
+                    v-else
                     :files="files"
                     :bookmarked-paths="bookmarkedFiles"
                     :selected-files="selectedFiles"
@@ -520,6 +373,14 @@ onBeforeUnmount(() => {
                     @open-file="handleSearchFileOpen"
                     @remove-bookmark="removeBookmark" />
             </aside>
+            <!-- Over the editor's edge, not the sidebar's, where it would cover the file tree's scrollbar -->
+            <ResizeHandle
+                v-model="sidebarWidth"
+                class="sidebar-resize-handle"
+                edge="right"
+                :min="SIDEBAR_MIN_WIDTH"
+                :max="SIDEBAR_MAX_WIDTH"
+                :aria-label="t('app.resize_sidebar')" />
             <main
                 class="main-content stack fill"
                 :aria-label="t('app.editor')">
@@ -538,18 +399,18 @@ onBeforeUnmount(() => {
                     @content-changed="handleContentChanged" />
             </main>
             <AiPanel
-                v-if="showAiPanel"
+                v-if="openPanel === 'ai'"
                 :files="files"
                 :aria-label="t('app.ai_assistant_panel')"
-                @close="showAiPanel = false" />
+                @close="openPanel = null" />
             <ThemePicker
-                v-if="showThemePanel"
+                v-if="openPanel === 'theme'"
                 :aria-label="t('app.theme_picker')"
-                @close="showThemePanel = false" />
+                @close="openPanel = null" />
             <LanguagePicker
-                v-if="showLanguagePanel"
+                v-if="openPanel === 'language'"
                 :aria-label="t('app.language_picker')"
-                @close="showLanguagePanel = false" />
+                @close="openPanel = null" />
         </div>
 
         <NotificationCenter />
@@ -571,67 +432,19 @@ onBeforeUnmount(() => {
     overflow: hidden;
 }
 
-.left-column {
-    flex-shrink: 0;
-}
-
 .main-content {
+    min-width: $size-24;
     overflow: hidden;
 }
 
 .sidebar {
-    width: $size-26;
     border-right: $border-width-thin $text3;
     overflow: hidden;
 }
 
-// –– Rail ––––––––––––––––––––
-
-// The rail scrolls when its pills outgrow the window height, which is the only
-// reason it is a column in its own right rather than part of `.left-column`.
-.sidebar-menu {
-    flex: 1;
-    align-items: center;
-    gap: $space-2;
-    padding: $space-2 $space-1;
-    overflow-y: auto;
-}
-
-// A group of rail buttons that belong together, on a `.well` of its own — blurred, because the
-// rail's pills are the one place this surface floats over content.
-.menu-pill {
-    align-items: center;
-    gap: $space-0;
-    padding: $space-0;
-    border-color: color-mix(in srgb, $border-color 20%, transparent);
-    border-radius: $border-radius-xl;
-    backdrop-filter: blur($backdrop-blur-sm);
-}
-
-// What holds the bottom pill against the bottom of the rail.
-.menu-spacer {
-    flex: 1;
-}
-
-// –– Welcome ––––––––––––––––––––
-
-// The hero's only control, so it is scaled up from `.btn-secondary` and filled
-// with the panel surface — an outline alone on an empty screen reads as disabled.
-.welcome-action {
-    padding: $space-3 $space-6;
-    background: $bg-primary;
-    color: $text1;
-    border-radius: $border-radius-lg;
-    font-weight: $font-weight-medium;
-    backdrop-filter: blur($backdrop-blur-sm);
-
-    &:hover {
-        background: $bg-hover;
-        transform: scale($scale-hover);
-    }
-
-    &:active {
-        transform: scale($scale-hover-sm);
-    }
+.sidebar-resize-handle {
+    position: relative;
+    flex-shrink: 0;
+    margin-right: -$size-2;
 }
 </style>

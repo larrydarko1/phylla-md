@@ -420,7 +420,12 @@ phylla-md/
 │   ├── main/                       # Electron main process
 │   │   ├── index.ts                # App entry, BrowserWindow, phylla:// protocol, IPC wiring
 │   │   ├── lib/
+│   │   │   ├── appState.ts         # Shared owner of ~/.phylla/state.json
+│   │   │   ├── bookmarks.ts        # Bookmark list stored inside the vault
+│   │   │   ├── config.ts           # Environment variables, validated once at startup
+│   │   │   ├── errors.ts           # IPC failure replies: error to the log, code to the renderer
 │   │   │   ├── extensions.ts       # Allowed file extension sets for vault scanning
+│   │   │   ├── ipc.ts              # Type of the ipcMain methods the services use
 │   │   │   ├── logger.ts           # electron-log wrapper; rotating file logger
 │   │   │   ├── mime.ts             # MIME type maps for images, audio, video, PDF
 │   │   │   ├── paths.ts            # App path constants: PHYLLA_HOME, models, prompts, themes, locales
@@ -430,6 +435,7 @@ phylla-md/
 │   │       ├── conversation.ts     # Chat conversation persistence as JSON in userData
 │   │       ├── fs.ts               # Vault file/folder IPC handlers and FS watcher
 │   │       ├── language.ts         # Language/locale management and IPC registration
+│   │       ├── log.ts              # Lets the renderer write to the application log
 │   │       ├── media.ts            # Audio recording saves and spellcheck suggestions
 │   │       ├── speech.ts           # Local Whisper speech-to-text via ONNX/transformers
 │   │       ├── systemPrompt.ts     # System prompt template management and active-prompt state
@@ -449,10 +455,15 @@ phylla-md/
 │       │   ├── BookmarksPanel.vue  # Bookmarked notes panel
 │       │   ├── DrawingCanvas.vue   # Freehand drawing canvas orchestrator
 │       │   ├── FileExplorer.vue    # Vault file browser with drag & drop
+│       │   ├── LanguagePicker.vue  # Interface language picker modal
 │       │   ├── NoteEditor.vue      # CodeMirror 6 markdown editor orchestrator
+│       │   ├── NotificationCenter.vue # Error notifications
+│       │   ├── ResizeHandle.vue    # Drag handle that resizes the sidebar and the AI panel
 │       │   ├── SearchPanel.vue     # Full-text search across vault
+│       │   ├── SidebarRail.vue     # Icon buttons that switch views and open panels
 │       │   ├── TabBar.vue          # Editor tab bar
 │       │   ├── ThemePicker.vue     # Theme preset picker modal
+│       │   ├── WelcomeScreen.vue   # Shown until a vault is open
 │       │   ├── ai/                 # AI sub-components
 │       │   │   ├── AiHistoryPanel.vue  # Conversation history sidebar
 │       │   │   ├── AiInputArea.vue     # Chat input with attached context files
@@ -463,23 +474,28 @@ phylla-md/
 │       │   │   ├── DrawingFooter.vue        # Zoom, undo/redo, save status
 │       │   │   ├── DrawingPropertiesPanel.vue # Color, stroke & style controls
 │       │   │   └── DrawingToolbar.vue       # Tool buttons & architecture shapes
-│       │   └── editor/             # Editor & media viewer sub-components
+│       │   ├── editor/             # Editor & media viewer sub-components
 │       │   │   ├── AudioViewer.vue     # Audio player with playback controls
 │       │   │   ├── ImageViewer.vue     # Image viewer with zoom
 │       │   │   ├── MarkdownToolbar.vue # Markdown formatting toolbar
 │       │   │   ├── PdfViewer.vue       # PDF embed viewer
 │       │   │   └── VideoViewer.vue     # Video player with custom controls
-│       │   └── explorer/             # Editor & media viewer sub-components
-│       │       ├── ContextMenu.vue     # Right-click context menu
-│       │       └── FolderNode.vue      # Recursive tree node for folder/file rendering
+│       │   ├── explorer/           # File explorer sub-components
+│       │   │   ├── ContextMenu.vue     # Right-click context menu
+│       │   │   └── FolderNode.vue      # Recursive tree node for folder/file rendering
+│       │   └── icons/              # One component per icon
 │       ├── composables/            # Vue composables (grouped by domain)
 │       │   ├── useAudioRecorder.ts # Microphone capture and WAV encoding
+│       │   ├── useDebounce.ts      # Runs a function once its calls pause
+│       │   ├── useThrottle.ts      # Runs a function at most once per interval
 │       │   ├── ai/                 # AI chat, model, history, system prompts
 │       │   │   ├── useAIChat.ts        # Streaming inference, message management
 │       │   │   ├── useAIModel.ts       # Model loading, unloading, and listing
 │       │   │   ├── useConversationHistory.ts  # Conversation persistence and navigation
 │       │   │   └── useSystemPrompt.ts  # System prompt template listing and switching
 │       │   ├── drawing/            # Canvas rendering, elements, interaction
+│       │   │   ├── canvas2d.ts             # The only contact with the browser's canvas API
+│       │   │   ├── textMetrics.ts          # Measures text to size text elements
 │       │   │   ├── useCanvasRenderer.ts    # Canvas 2D rendering loop and bitmap export
 │       │   │   ├── useDrawingElements.ts   # Shape and path element state management
 │       │   │   ├── useDrawingHistory.ts    # Undo/redo stack for drawing operations
@@ -508,6 +524,7 @@ phylla-md/
 │       │   │   ├── useContextMenu.ts           # Context menu position and open/close state
 │       │   │   ├── useLanguage.ts              # Language listing and switching; calls IPC service
 │       │   │   ├── useListKeyboardNavigation.ts # Arrow-key navigation for list elements
+│       │   │   ├── useNotifications.ts         # `notify`: queue of error notifications
 │       │   │   └── useTheme.ts                 # Theme listing, CSS property application
 │       │   └── vault/              # Vault & file management
 │       │       ├── useBookmarks.ts     # Bookmarked notes state
@@ -522,14 +539,23 @@ phylla-md/
 │       │   ├── _base.scss          # Resets, element defaults, transitions and keyframes
 │       │   ├── _layout.scss        # Flex and text utility classes
 │       │   └── components/         # Reusable component classes, one partial per category
+│       ├── types/                  # Types shared by several components
+│       │   └── panels.ts           # Names of the sidebar views and side panels
 │       └── utils/                  # Shared utilities
 │           ├── audio.ts            # WebM→WAV conversion and PCM encoding helpers
-│           └── fileTypes.ts        # File extension classification constants and predicates
+│           ├── chat.ts             # Chat messages turned into the turns the model gets
+│           ├── drawingStyle.ts     # Turns a style control's value into a style change
+│           ├── fileTypes.ts        # File extension classification constants and predicates
+│           ├── ipcError.ts         # Translated sentence for a failed IPC call
+│           └── legacyStorage.ts    # Moves pre-rebrand localStorage keys to their new names
 ├── src/schemas/                    # Zod validation schemas (centralized types)
 │   ├── ai.ts                       # AI model info, load result, and status schemas
 │   ├── chat.ts                     # Chat message schema
 │   ├── drawing.ts                  # Drawing element, tool, and canvas schemas
 │   ├── electron.d.ts               # Electron IPC & preload API type declarations
+│   ├── errors.ts                   # Codes an IPC call can fail with
+│   ├── json.ts                     # JSON object and locale file schemas
+│   ├── log.ts                      # Log entry schema for the renderer's log calls
 │   ├── speech.ts                   # Speech-to-text result schemas
 │   └── vault.ts                    # Vault tree node, file, and folder schemas
 ├── tests/                          # Mirrors src/ structure (unit tests)
