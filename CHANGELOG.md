@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The release schedule in the README says what happens when a quarter has nothing new: there is no release, rather than one with nothing in it.
+
 ### Added
 
 - The left sidebar can be resized: drag its right edge, or focus the edge and press the left and right arrow keys.
